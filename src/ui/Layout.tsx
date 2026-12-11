@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router';
-import { BarChart3, PanelLeftClose, PanelLeftOpen, CheckSquare, Gauge, Database, FileText, FolderKanban, Home, Menu, Monitor, Moon, SlidersHorizontal, Sun, X } from 'lucide-react';
+import { ArrowLeftRight, BarChart3, PanelLeftClose, PanelLeftOpen, CheckSquare, Gauge, Database, FileText, FolderKanban, Home, Menu, Monitor, Moon, SlidersHorizontal, Sun, X } from 'lucide-react';
 import vmo from '../assets/brand/vmo.png';
 import { useSessao } from '../session/sessao';
 import { useTema, type PreferenciaTema } from '../session/tema';
@@ -62,6 +62,11 @@ export function Layout() {
           <NavLink to="/relatorios" title="Relatórios">
             <FileText {...ic} /> <span className="txt-nav">Relatórios</span>
           </NavLink>
+          {usuario?.perfil === 'lider' && (
+            <NavLink to="/dados" title="Enviar e receber">
+              <ArrowLeftRight {...ic} /> <span className="txt-nav">Enviar e receber</span>
+            </NavLink>
+          )}
           <div className="nav-titulo">Programas</div>
           {base?.programas.filter((p) => p.ativo).map((p) => (
             <NavLink key={p.id} to={`/programa/${p.id}`} title={p.nome}>
@@ -81,8 +86,8 @@ export function Layout() {
               <NavLink to="/cadastros" title="Cadastros">
                 <SlidersHorizontal {...ic} /> <span className="txt-nav">Cadastros</span>
               </NavLink>
-              <NavLink to="/dados" title="Dados">
-                <Database {...ic} /> <span className="txt-nav">Dados</span>
+              <NavLink to="/dados" title="Dados e pacotes">
+                <Database {...ic} /> <span className="txt-nav">Dados e pacotes</span>
               </NavLink>
             </>
           )}

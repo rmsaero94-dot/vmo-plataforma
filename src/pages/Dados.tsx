@@ -1,7 +1,10 @@
-import { useRef, useState } from 'react';
-import { Download, RotateCcw, Upload } from 'lucide-react';
+import { useMemo, useRef, useState } from 'react';
+import { Download, PackageOpen, RotateCcw, Send, Upload } from 'lucide-react';
 import { useSessao } from '../session/sessao';
-import { baixarArquivo, exportarTudo, importarTudo, validarBackup } from '../data/store';
+import { baixarArquivo, exportarTudo, importarTudo, useTabela, validarBackup } from '../data/store';
+import { exportarPacote, importarPacote, validarPacote, type PacoteProjetos } from '../data/pacote';
+import { analisarPacote, type ItemPacote, type SituacaoPacote } from '../domain/pacote';
+import type { Projeto } from '../domain/types';
 import { carregarBaseInicial } from '../data/seed';
 import { pode } from '../domain/permissoes';
 import { hoje } from '../domain/rules';
@@ -15,7 +18,8 @@ export function Dados() {
   const [confirmaReset, setConfirmaReset] = useState(false);
   const [erro, setErro] = useState('');
 
-  if (!pode.gerenciarDados(usuario)) return <div className="vazio">Acesso restrito ao gestor.</div>;
+  if (!usuario || usuario.perfil === 'sponsor') return <div className="vazio">Acesso restrito a gestor e líderes.</div>;
+  const gestor = pode.gerenciarDados(usuario);
 
   const exportar = async () => {
     const b = await exportarTudo();
@@ -40,17 +44,22 @@ export function Dados() {
     <>
       <div className="cabecalho">
         <div>
-          <h1>Dados</h1>
+          <h1>{gestor ? 'Dados e pacotes' : 'Enviar e receber'}</h1>
         </div>
       </div>
       <div className="aviso">
-        Na fase local, os dados ficam só neste navegador. Exporte uma cópia ao fim de cada dia e guarde na pasta do VMO.
+        Na fase local, os dados ficam só neste navegador. Para juntar o trabalho, o líder envia o pacote dos seus projetos ao gestor (Teams ou pasta do VMO), e o gestor
+        devolve o pacote com as aprovações.
       </div>
       {erro && <div className="aviso erro">{erro}</div>}
+      <TrocaProjetos />
+      {gestor && (
+      <>
+      <h2 style={{ margin: '26px 0 12px' }}>Base completa</h2>
       <div className="grade c3">
         <div className="card card-corpo">
           <h2>Exportar</h2>
-          <p style={{ color: 'var(--grey)' }}>Gera um arquivo JSON com toda a base, inclusive dados restritos ao gestor.</p>
+          <p style={{ color: 'var(--grey)' }}>Cópia de segurança com toda a base, inclusive dados restritos ao gestor. Não envie aos líderes.</p>
           <button className="btn prim" onClick={exportar}>
             <Download size={15} /> Exportar base
           </button>
@@ -71,6 +80,8 @@ export function Dados() {
           </button>
         </div>
       </div>
+      </>
+      )}
 
       {pendente && (
         <Modal
@@ -125,5 +136,176 @@ export function Dados() {
         </Modal>
       )}
     </>
+  );
+}
+
+const SITUACAO: Record<SituacaoPacote, [string, string]> = {
+  novo: ['Novo aqui', 'ok'],
+  mais_recente: ['Mais recente que o daqui', 'ok'],
+  mais_antigo: ['Mais antigo que o daqui', 'alerta'],
+  igual: ['Igual ao daqui', ''],
+};
+
+/** Pacote de projetos: o líder envia os seus; o gestor recebe, aprova e devolve. Importar troca só os projetos marcados. */
+function TrocaProjetos() {
+  const { usuario } = useSessao();
+  const projetos = useTabela<Projeto>('projetos');
+  const pessoas = useTabela<{ id: string; nome: string; perfil: string; ativo: boolean }>('pessoas');
+  const gestor = pode.gerenciarDados(usuario);
+  const [liderId, setLiderId] = useState('');
+  const [marcados, setMarcados] = useState<Set<string> | null>(null);
+  const [recebido, setRecebido] = useState<{ pacote: PacoteProjetos; itens: ItemPacote[]; escolhidos: Set<string> } | null>(null);
+  const [gravando, setGravando] = useState(false);
+  const arquivo = useRef<HTMLInputElement>(null);
+
+  // Projetos que a pessoa pode enviar: o líder, os seus (liderados, de equipe ou propostos); o gestor, todos (filtro por líder).
+  const meus = useMemo(() => {
+    if (!projetos || !usuario) return [];
+    const raiz = projetos.filter((p) => !p.paiId);
+    const doLider = gestor
+      ? raiz.filter((p) => !liderId || p.liderId === liderId)
+      : raiz.filter((p) => p.liderId === usuario.id || p.criadoPor === usuario.id || p.equipe.some((m) => m.pessoaId === usuario.id));
+    return doLider.sort((a, b) => a.codigo.localeCompare(b.codigo, 'pt-BR', { numeric: true }));
+  }, [projetos, usuario, gestor, liderId]);
+  if (!usuario || !projetos) return null;
+  const selecao = marcados ?? new Set(meus.filter((p) => gestor || p.liderId === usuario.id || p.criadoPor === usuario.id).map((p) => p.id));
+  const alternar = (id: string) => {
+    const n = new Set(selecao);
+    if (n.has(id)) n.delete(id);
+    else n.add(id);
+    setMarcados(n);
+  };
+
+  const enviar = async () => {
+    const ids = meus.filter((p) => selecao.has(p.id)).map((p) => p.id);
+    if (!ids.length) return avisar('Marque ao menos um projeto.');
+    const pacote = await exportarPacote(ids, usuario);
+    const nome = usuario.nome.split(' ')[0].normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    baixarArquivo(`vmo-pacote-${nome}-${hoje()}.json`, JSON.stringify(pacote));
+    avisar(`Pacote gerado com ${pacote.dados.projetos.length} projeto(s).`);
+  };
+
+  const ler = async (f?: File) => {
+    if (!f) return;
+    try {
+      const obj = JSON.parse(await f.text());
+      if (validarBackup(obj)) throw new Error('Este arquivo é a base completa. Para ela, use "Importar" em Base completa (só o gestor).');
+      if (!validarPacote(obj)) throw new Error('Arquivo não é um pacote de projetos da plataforma VMO.');
+      const itens = analisarPacote(projetos, obj.dados.projetos.filter((p) => !p.paiId || !obj.dados.projetos.some((x) => x.id === p.paiId)));
+      setRecebido({ pacote: obj, itens, escolhidos: new Set(itens.filter((i) => i.sugerido).map((i) => i.id)) });
+    } catch (e) {
+      avisar((e as Error).message);
+    } finally {
+      if (arquivo.current) arquivo.current.value = '';
+    }
+  };
+
+  const importar = async () => {
+    if (!recebido) return;
+    setGravando(true);
+    try {
+      await importarPacote(recebido.pacote, [...recebido.escolhidos], usuario.id);
+      avisar(`${recebido.escolhidos.size} projeto(s) atualizado(s).`);
+      setRecebido(null);
+    } finally {
+      setGravando(false);
+    }
+  };
+
+  const lideres = (pessoas ?? []).filter((p) => p.ativo && p.perfil !== 'sponsor').sort((a, b) => a.nome.localeCompare(b.nome));
+
+  return (
+    <div className="grade c2">
+      <div className="card">
+        <div className="card-topo">
+          <h2>Enviar projetos</h2>
+          {gestor && (
+            <select aria-label="Líder" value={liderId} onChange={(e) => (setLiderId(e.target.value), setMarcados(null))} style={{ marginLeft: 'auto', maxWidth: 220 }}>
+              <option value="">Todos os líderes</option>
+              {lideres.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.nome}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
+        <div className="card-corpo" style={{ display: 'grid', gap: 12 }}>
+          <div className="lista-marcar">
+            {meus.map((p) => (
+              <label key={p.id}>
+                <input type="checkbox" checked={selecao.has(p.id)} onChange={() => alternar(p.id)} />
+                <span className="codigo">{p.codigo}</span> <span>{p.nome}</span>
+              </label>
+            ))}
+            {!meus.length && <div className="vazio">Nenhum projeto seu nesta base.</div>}
+          </div>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+            <button className="btn prim" onClick={enviar} disabled={!selecao.size}>
+              <Send size={15} /> Gerar pacote ({[...selecao].filter((id) => meus.some((p) => p.id === id)).length})
+            </button>
+            <span className="fraco" style={{ fontSize: 12 }}>Leva tarefas, KPIs, entregáveis com arquivos, horas, custos e atas. Subprojetos vão junto. Não leva valores de HH.</span>
+          </div>
+        </div>
+      </div>
+      <div className="card">
+        <div className="card-topo">
+          <h2>Receber pacote</h2>
+        </div>
+        <div className="card-corpo" style={{ display: 'grid', gap: 12, alignContent: 'start' }}>
+          <p style={{ color: 'var(--grey)', margin: 0 }}>
+            Atualiza aqui só os projetos que vierem no pacote e que você marcar. Por padrão, entram os novos e os mais recentes que os daqui.
+          </p>
+          <input ref={arquivo} type="file" accept="application/json,.json" hidden aria-label="Arquivo do pacote" onChange={(e) => ler(e.target.files?.[0])} />
+          <div>
+            <button className="btn" onClick={() => arquivo.current?.click()}>
+              <PackageOpen size={15} /> Escolher pacote
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {recebido && (
+        <Modal
+          titulo={`Pacote de ${recebido.pacote.exportadoPor.nome}`}
+          onFechar={() => setRecebido(null)}
+          rodape={
+            <>
+              <button className="btn" onClick={() => setRecebido(null)}>
+                Cancelar
+              </button>
+              <button className="btn prim" disabled={!recebido.escolhidos.size || gravando} onClick={importar}>
+                Atualizar {recebido.escolhidos.size} projeto(s)
+              </button>
+            </>
+          }
+        >
+          <p style={{ marginTop: 0 }}>Gerado em {new Date(recebido.pacote.exportadoEm).toLocaleString('pt-BR')}. Os projetos marcados serão substituídos pela versão do pacote.</p>
+          <div className="lista-marcar">
+            {recebido.itens.map((i) => (
+              <label key={i.id}>
+                <input
+                  type="checkbox"
+                  checked={recebido.escolhidos.has(i.id)}
+                  onChange={() => {
+                    const n = new Set(recebido.escolhidos);
+                    if (n.has(i.id)) n.delete(i.id);
+                    else n.add(i.id);
+                    setRecebido({ ...recebido, escolhidos: n });
+                  }}
+                />
+                <span className="codigo">{i.codigo}</span>
+                <span style={{ flex: 1 }}>{i.nome}</span>
+                <span className={`tag ${SITUACAO[i.situacao][1]}`}>{SITUACAO[i.situacao][0]}</span>
+                {i.codigoEmUso && <span className="tag alerta" title="Já existe outro projeto com este código aqui">Recebe novo código</span>}
+              </label>
+            ))}
+          </div>
+          {recebido.itens.some((i) => i.situacao === 'mais_antigo' && recebido.escolhidos.has(i.id)) && (
+            <div className="aviso erro" style={{ marginTop: 10 }}>Há projeto marcado mais antigo que o daqui: as mudanças feitas aqui nele serão perdidas.</div>
+          )}
+        </Modal>
+      )}
+    </div>
   );
 }

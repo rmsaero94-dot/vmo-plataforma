@@ -130,15 +130,20 @@ const EQUIPE: [string, string, Pessoa['perfil'], boolean?][] = [
   ['Isabella Gonzaga', 'Assistente', 'lider'],
 ];
 
+// IDs fixos na carga inicial: computadores diferentes que carregam a mesma carteira enxergam os mesmos
+// projetos e pessoas, e os pacotes de troca (líder ↔ gestor) casam pelo id.
+const slug = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const CARGA = '2026-12-01T00:00:00.000Z';
+
 function pessoasIniciais(): Pessoa[] {
   const equipe: Pessoa[] = EQUIPE.map(([nome, c, perfil, placeholder]) => ({
-    id: novoId(), nome, cargoId: cargo(c), perfil, equipeVmo: true, placeholder: !!placeholder, ativo: true, fatorLideranca: FATORES[nome],
+    id: `pes-${slug(nome)}`, nome, cargoId: cargo(c), perfil, equipeVmo: true, placeholder: !!placeholder, ativo: true, fatorLideranca: FATORES[nome],
   }));
   const linhas: Linha[] = [...carteira.vetor, ...carteira.fluxo, ...carteira.lastro, ...carteira.backlog.map((b) => ({ ...b, code: '' }))];
   const sponsors = [...new Set(linhas.map((l) => l.sponsor).filter(Boolean))].sort();
   return [
     ...equipe,
-    ...sponsors.map((nome): Pessoa => ({ id: novoId(), nome, cargoId: cargo('Diretor'), perfil: 'sponsor', equipeVmo: false, placeholder: false, ativo: true })),
+    ...sponsors.map((nome): Pessoa => ({ id: `pes-${slug(nome)}`, nome, cargoId: cargo('Diretor'), perfil: 'sponsor', equipeVmo: false, placeholder: false, ativo: true })),
   ];
 }
 
@@ -153,7 +158,7 @@ function etapasDoProjeto(p: Projeto): EtapaProjeto[] {
   const porte = PORTES.find((x) => x.id === p.porteId);
   const datas = gerarDatasEtapas(p.inicioPlanejado, p.fimPlanejado, etapas, porte);
   return etapas.map((e) => ({
-    id: novoId(), projetoId: p.id, etapaId: e.id, situacao: 'nao_iniciada',
+    id: `ep-${p.codigo}-${e.id}`, projetoId: p.id, etapaId: e.id, situacao: 'nao_iniciada',
     inicioPlanejado: datas[e.id]?.inicio, fimPlanejado: datas[e.id]?.fim,
   }));
 }
@@ -173,14 +178,14 @@ export async function carregarBaseInicial() {
       : porteMaisProximo(portes, horas[l.code] ?? 0);
     const etapaInicial = ETAPAS.filter((e) => e.programaId === programaId).sort((a, b) => a.ordem - b.ordem)[0];
     return {
-      id: novoId(), codigo: l.code, programaId, nome: l.name, objetivo: l.objective, kpisTexto: l.kpis,
+      id: `prj-${l.code}`, codigo: l.code, programaId, nome: l.name, objetivo: l.objective, kpisTexto: l.kpis,
       liderId: pessoaPorNome(l.leader), sponsorId: pessoaPorNome(l.sponsor), equipe: [],
       statusId: statusId(l.status), aprovacao: 'aprovado', porteId: porte?.id,
       trilha: programaId === 'prog-vetor' ? 'cascata' : undefined,
       papelExcelencia: l.role === 'Mentora' ? 'mentora' : programaId === 'prog-fluxo' ? 'executora' : undefined,
       objetivoIds: [], etapaAtualId: etapaInicial?.id,
       inicioPlanejado: l.start, fimPlanejado: l.end, horasPrevistas: horas[l.code],
-      criadoPor: gestorId, criadoEm: agora(), atualizadoEm: agora(),
+      criadoPor: gestorId, criadoEm: CARGA, atualizadoEm: CARGA,
     };
   };
   carteira.vetor.forEach((l) => projetos.push(montar(l, 'prog-vetor')));
@@ -189,9 +194,9 @@ export async function carregarBaseInicial() {
   const backlogId = LOOKUPS.find((l) => l.kind === 'status' && l.categoria === 'backlog')!.id;
   carteira.backlog.forEach((b, i) =>
     projetos.push({
-      id: novoId(), codigo: `BKL-${String(i + 1).padStart(2, '0')}`, nome: b.name, objetivo: b.objective, kpisTexto: b.kpis,
+      id: `prj-BKL-${String(i + 1).padStart(2, '0')}`, codigo: `BKL-${String(i + 1).padStart(2, '0')}`, nome: b.name, objetivo: b.objective, kpisTexto: b.kpis,
       sponsorId: pessoaPorNome(b.sponsor), equipe: [], statusId: backlogId, aprovacao: 'aprovado', objetivoIds: [],
-      criadoPor: gestorId, criadoEm: agora(), atualizadoEm: agora(),
+      criadoPor: gestorId, criadoEm: CARGA, atualizadoEm: CARGA,
     }),
   );
 

@@ -71,7 +71,7 @@ export async function lerParametro<T extends number | string>(chave: string, pad
   return (p?.valor as T) ?? padrao;
 }
 
-function blobParaDataUrl(b: Blob): Promise<string> {
+export function blobParaDataUrl(b: Blob): Promise<string> {
   return new Promise((ok, erro) => {
     const r = new FileReader();
     r.onload = () => ok(String(r.result));
@@ -80,7 +80,7 @@ function blobParaDataUrl(b: Blob): Promise<string> {
   });
 }
 
-async function dataUrlParaBlob(url: string): Promise<Blob> {
+export async function dataUrlParaBlob(url: string): Promise<Blob> {
   return (await fetch(url)).blob();
 }
 
