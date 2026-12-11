@@ -16,6 +16,15 @@ export interface LinhaGantt {
   tipo?: 'task' | 'summary' | 'milestone';
   classe?: string;
   detalhe?: string;
+  /** Baseline (aparece como barra fina abaixo da atual quando o Gantt mostra baseline). */
+  baseInicio?: string;
+  baseFim?: string;
+}
+
+/** Dependência término-início entre duas linhas. */
+export interface LigacaoGantt {
+  de: string;
+  para: string;
 }
 
 type Escala = 'semana' | 'mes' | 'ano';
@@ -40,14 +49,19 @@ interface Props {
   altura?: number;
   larguraGrade?: number;
   onAbrir?: (id: string) => void;
+  ligacoes?: LigacaoGantt[];
+  /** Mostra a baseline das linhas que têm baseInicio/baseFim. */
+  baseline?: boolean;
 }
 
 /** Gantt somente leitura. Edição de datas fica nas tabelas (mais simples e auditável). */
-export function GanttView({ linhas, colunas, altura = 560, larguraGrade = 440, onAbrir }: Props) {
-  const { tasks, taskTypes, inicio, fim } = useMemo(() => {
+export function GanttView({ linhas, colunas, altura = 560, larguraGrade = 440, onAbrir, ligacoes = [], baseline = false }: Props) {
+  const { tasks, taskTypes, inicio, fim, links } = useMemo(() => {
     const comData = linhas.filter((l) => l.inicio && l.fim);
     const ids = new Set(comData.map((l) => l.id));
-    const tasks: ITask[] = comData.map((l) => ({
+    // A versão livre do SVAR não desenha baseline; em "baseline x atual" cada tarefa ganha uma linha cinza logo abaixo.
+    const temBase = (l: LinhaGantt) => baseline && !!l.baseInicio && !!l.baseFim && (l.tipo ?? 'task') !== 'summary';
+    const tasks: ITask[] = comData.flatMap((l) => [{
       id: l.id,
       text: l.texto,
       start: deISO(l.inicio!),
@@ -61,8 +75,19 @@ export function GanttView({ linhas, colunas, altura = 560, larguraGrade = 440, o
       details: l.detalhe,
       $inicio: l.inicio,
       $fim: l.fim,
-    }));
-    const datas = comData.flatMap((l) => [l.inicio!, l.fim!]).sort();
+    } as ITask, ...(temBase(l) ? [{
+      id: `${l.id}__base`,
+      text: 'Baseline',
+      start: deISO(l.baseInicio!),
+      end: deISO(somarDias(l.baseFim! < l.baseInicio! ? l.baseInicio! : l.baseFim!, 1)),
+      progress: 0,
+      parent: l.paiId && ids.has(l.paiId) ? l.paiId : 0,
+      type: (l.tipo ?? 'task') === 'milestone' ? 'milestone' : 'p-base',
+      $inicio: l.baseInicio,
+      $fim: l.baseFim,
+      $base: true,
+    } as ITask] : [])]);
+    const datas = comData.flatMap((l) => [l.inicio!, l.fim!, ...(baseline && l.baseInicio && l.baseFim ? [l.baseInicio, l.baseFim] : [])]).sort();
     const ini = datas[0] ? deISO(datas[0]) : new Date();
     const f = datas.length ? deISO(datas[datas.length - 1]) : new Date();
     const classes = [...new Set(comData.map((l) => l.classe).filter(Boolean))] as string[];
@@ -71,9 +96,11 @@ export function GanttView({ linhas, colunas, altura = 560, larguraGrade = 440, o
       { id: 'summary', label: 'Resumo' },
       { id: 'milestone', label: 'Marco' },
       ...classes.map((c) => ({ id: c, label: c })),
+      { id: 'p-base', label: 'Baseline' },
     ];
-    return { tasks, taskTypes, inicio: ini, fim: f };
-  }, [linhas]);
+    const links = ligacoes.filter((x) => ids.has(x.de) && ids.has(x.para)).map((x, i) => ({ id: i + 1, source: x.de, target: x.para, type: 'e2s' as const }));
+    return { tasks, taskTypes, inicio: ini, fim: f, links };
+  }, [linhas, ligacoes, baseline]);
 
   const cols: IColumnConfig[] = colunas ?? [
     { id: 'text', header: 'Nome', width: larguraGrade - 184 },
@@ -111,7 +138,8 @@ export function GanttView({ linhas, colunas, altura = 560, larguraGrade = 440, o
           readonly
           tasks={tasks}
           taskTypes={taskTypes}
-          links={[]}
+          links={links}
+          cellHeight={34}
           columns={cols}
           key={escala}
           autoScale={false}
@@ -119,13 +147,12 @@ export function GanttView({ linhas, colunas, altura = 560, larguraGrade = 440, o
           end={fimEscala}
           gridWidth={larguraGrade}
           cellWidth={cfg.largura}
-          cellHeight={34}
           scaleHeight={30}
           lengthUnit={cfg.unidade}
           scales={cfg.escalas}
           markers={[{ start: deISO(hoje()), text: 'Hoje', css: 'hoje' }]}
           init={(api) => {
-            api.on('select-task', (ev: { id: string | number }) => onAbrir?.(String(ev.id)));
+            api.on('select-task', (ev: { id: string | number }) => onAbrir?.(String(ev.id).replace(/__base$/, '')));
           }}
         />
       </Tema>

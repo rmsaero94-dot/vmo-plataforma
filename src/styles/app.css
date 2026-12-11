@@ -531,7 +531,7 @@ tr.apagada td { opacity: 0.55; }
 .tabela.cronograma .c-data { width: 116px; white-space: normal; line-height: 1.2; }
 .tabela.cronograma .c-status { width: 154px; }
 .tabela.cronograma .c-marco { width: 56px; text-align: center; }
-.tabela.cronograma .c-acoes { width: 80px; }
+.tabela.cronograma .c-acoes { width: 110px; }
 .tabela.cronograma input[type='date'] { font-variant-numeric: tabular-nums; padding: 6px 4px; }
 .tabela.cronograma input.tardio { color: var(--bad-txt); font-weight: 600; }
 .tabela.cronograma td.acoes-linha { white-space: nowrap; text-align: right; overflow: visible; }
@@ -674,3 +674,38 @@ tr.apagada td { opacity: 0.55; }
   .relatorio .tabela tr { break-inside: avoid; }
   .relatorio-secao { margin-top: 10px; }
 }
+
+/* Quadro de tarefas por responsável */
+.quadro { display: grid; gap: 10px; }
+.quadro-linha { display: grid; grid-template-columns: 170px repeat(4, minmax(0, 1fr)); gap: 10px; align-items: stretch; }
+.quadro-cab { position: sticky; top: -20px; z-index: 2; background: var(--fundo); padding: 6px 0; }
+.quadro-col-titulo { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--grey); padding: 6px 10px; border-radius: 8px; background: var(--superficie); border-top: 3px solid var(--line); }
+.quadro-col-titulo b { float: right; color: var(--ink); }
+.quadro-col-titulo.em_andamento { border-top-color: var(--verde); }
+.quadro-col-titulo.atrasada { border-top-color: var(--bad, #e5484d); }
+.quadro-col-titulo.concluida { border-top-color: var(--lima); }
+.quadro-pessoa { display: grid; align-content: start; gap: 2px; padding: 10px 4px; font-size: 13px; }
+.quadro-pessoa span { font-size: 12px; }
+.quadro-celula { background: var(--superficie-2); border-radius: 10px; padding: 8px; display: grid; gap: 8px; align-content: start; min-height: 60px; }
+.quadro-celula.atrasada { background: var(--bad-suave); }
+.cartao-tarefa { background: var(--superficie); border: 1px solid var(--line-2); border-radius: 8px; padding: 8px 10px; display: grid; gap: 4px; font-size: 13px; box-shadow: var(--sombra, none); }
+.cartao-projeto { font-size: 11px; font-weight: 700; color: var(--verde); }
+.cartao-projeto:hover { text-decoration: underline; }
+.cartao-nome { line-height: 1.3; }
+.cartao-datas { font-size: 12px; color: var(--grey); }
+.cartao-acoes { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 2px; }
+@media (max-width: 760px) { .quadro-linha { grid-template-columns: 1fr; } .quadro-cab { display: none; } }
+.tabela.cronograma .c-num { width: 44px; }
+.tabela.cronograma .c-desvio { width: 64px; }
+.texto-ruim { color: var(--bad-txt); font-weight: 600; }
+.texto-bom { color: var(--ok-txt); font-weight: 600; }
+.tag-select { width: auto; font-size: 12px; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--line-2); background: var(--superficie-2); color: var(--ink); font-weight: 500; }
+.tag-select.ok { background: var(--ok-suave); color: var(--ok-txt); border-color: transparent; }
+.tag-select.alerta { background: var(--warn-suave); color: var(--warn-txt); border-color: transparent; }
+.lista-decisao { display: grid; gap: 6px; }
+.lista-decisao label { display: flex; gap: 10px; align-items: flex-start; padding: 9px 12px; border: 1px solid var(--line-2); border-radius: 10px; cursor: pointer; }
+.lista-decisao label.ativa { border-color: var(--acento); background: var(--superficie-2); }
+.lista-decisao input { width: auto; margin-top: 3px; }
+.lista-decisao span { display: grid; gap: 2px; font-size: 13px; }
+.lista-decisao small { color: var(--grey); }
+.gantt-box .wx-bar.wx-task.p-base { background-color: #9aa8a1; border-color: #9aa8a1; opacity: 0.75; height: 14px !important; margin-top: 6px; color: transparent; }

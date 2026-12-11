@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { capacidadeMensal, cargaEquipe, distribuirPorMes, horasPrevistas, ocupacao, resumoCusto, soma } from './custos.ts';
+import { capacidadeMensal, cargaEquipe, distribuirPorMes, horasPrevistas, ocupacao, resumoCusto, resumoOrcamento, soma } from './custos.ts';
 import type { Pessoa, Projeto } from './types.ts';
 
 const params = { horasSemana: 42, semanasAno: 52, semanasFerias: 4.3, feriados: 11, eficiencia: 0.8 };
@@ -80,4 +80,24 @@ test('denominador do ROI: realizado do ano ou orçado proporcional', async () =>
   assert.equal(custoAreaRoi([], '2027', 1_200_000, '2027-03-15'), 300_000);
   assert.equal(custoAreaRoi([], '2027', 1_200_000, '2026-12-11'), 0);
   assert.equal(custoAreaRoi([{ id: '1', mes: '2027-01', descricao: '', valor: 90_000 }, { id: '2', mes: '2026-12', descricao: '', valor: 5 }], '2027', 1_200_000, '2027-03-15'), 90_000);
+});
+
+test('orçamento mensal CAPEX/OPEX, comprometido, EAC e curva S de custo', () => {
+  const p = { ...projeto('P', 'a', '2027-01-01', '2027-03-31', 100), orcamentoMensal: [{ mes: '2027-01', capex: 1000, opex: 500 }, { mes: '2027-02', capex: 0, opex: 500 }, { mes: '2027-03', capex: 0, opex: 500 }] };
+  const custos = [
+    { id: '1', projetoId: 'P', data: '2027-01-10', descricao: '', valor: 1200, natureza: 'capex' as const },
+    { id: '2', projetoId: 'P', data: '2027-02-05', descricao: '', valor: 400 },
+    { id: '3', projetoId: 'P', data: '2027-02-20', descricao: '', valor: 300, situacao: 'comprometido' as const },
+  ];
+  const r = resumoOrcamento(p, custos, '2027-02-28');
+  assert.deepEqual([r.bac, r.capexOrcado, r.opexOrcado], [2500, 1000, 1500]);
+  assert.deepEqual([r.realizado, r.comprometido, r.capexReal, r.opexReal], [1600, 300, 1200, 400]);
+  assert.deepEqual([r.etc, r.eac, r.vac], [600, 2500, 0]);
+  assert.deepEqual(r.curva.orcado, [1500, 2000, 2500]);
+  assert.deepEqual(r.curva.realizado, [1200, 1600, null]);
+  assert.deepEqual(r.curva.comprometido, [1200, 1900, null]);
+  const comEtc = resumoOrcamento({ ...p, etcDireto: 1000 }, custos, '2027-02-28');
+  assert.deepEqual([comEtc.eac, comEtc.vac], [2900, -400]);
+  // Sem orçamento mensal: total distribuído no prazo.
+  assert.equal(resumoOrcamento({ ...p, orcamentoMensal: undefined, orcamentoDireto: 3000 }, [], '2027-01-01').curva.orcado.at(-1), 3000);
 });

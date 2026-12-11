@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ChevronDown, ChevronRight, Download, FileUp, Plus, Trash2 } from 'lucide-react';
 import type { Base } from '../../data/useBase';
 import { useSessao } from '../../session/sessao';
-import { decidirEtapa, enviarEtapa, excluirEntregavel, novaRevisao, regenerarEtapas } from '../../data/acoes';
+import { decidirEtapa, decidirGate, enviarEtapa, type TipoDecisaoGate, excluirEntregavel, novaRevisao, regenerarEtapas } from '../../data/acoes';
 import { tipoDocumentoSugerido } from '../../data/geradores';
 import { baixarArquivo, novoId, salvar, useTabela } from '../../data/store';
 import { pode } from '../../domain/permissoes';
@@ -40,6 +40,7 @@ export function AbaEtapas({ base, projeto }: { base: Base; projeto: Projeto }) {
   const revisoes = useTabela<Revisao>('revisoes') ?? [];
   const [abertas, setAbertas] = useState<Set<string>>(() => new Set(projeto.etapaAtualId ? [projeto.etapaAtualId] : []));
   const [acao, setAcao] = useState<{ ep: EtapaCompleta; tipo: 'enviar' | 'devolver' } | null>(null);
+  const [decidindo, setDecidindo] = useState<EtapaCompleta | null>(null);
   const [comentario, setComentario] = useState('');
   const editor = pode.editarProjeto(usuario, projeto);
   const gestor = pode.aprovar(usuario);
@@ -172,8 +173,8 @@ export function AbaEtapas({ base, projeto }: { base: Base; projeto: Projeto }) {
                   </button>
                 )}
                 {atual && gestor && (
-                  <button className="btn prim peq" onClick={() => usuario && decidirEtapa(ep, usuario, true).then(() => avisar(`${ep.etapa.codigo} aprovada`))}>
-                    Aprovar gate
+                  <button className="btn prim peq" onClick={() => setDecidindo(ep)}>
+                    Decidir gate
                   </button>
                 )}
               </div>
@@ -250,6 +251,13 @@ export function AbaEtapas({ base, projeto }: { base: Base; projeto: Projeto }) {
             <textarea value={comentario} onChange={(e) => setComentario(e.target.value)} autoFocus />
           </label>
         </Modal>
+      )}
+      {decidindo && (
+        <DecisaoGate
+          ep={decidindo}
+          pendentes={entregaveis.filter((e) => e.etapaId === decidindo.etapaId && e.obrigatorio && e.situacao !== 'entregue' && e.situacao !== 'aprovado').map((e) => e.nome)}
+          onFechar={() => setDecidindo(null)}
+        />
       )}
     </>
   );
@@ -548,5 +556,80 @@ function TarefasDaEtapa({ base, tarefas }: { base: Base; tarefas: Tarefa[] }) {
         </tbody>
       </table>
     </div>
+  );
+}
+
+const DECISOES: [TipoDecisaoGate, string, string][] = [
+  ['aprovar', 'Aprovar', 'Libera a próxima etapa. Entregáveis entregues passam a aprovados.'],
+  ['condicionantes', 'Aprovar com condicionantes', 'Libera a próxima etapa; cada condicionante vira uma tarefa do líder (prazo de 14 dias).'],
+  ['devolver', 'Devolver', 'A etapa volta ao líder com o comentário.'],
+  ['reprogramar', 'Reprogramar o gate', 'Muda a data do gate e mantém a etapa em andamento.'],
+  ['cancelar', 'Cancelar o projeto', 'O projeto passa ao status cancelado. Só o coordenador.'],
+];
+
+function DecisaoGate({ ep, pendentes, onFechar }: { ep: EtapaCompleta; pendentes: string[]; onFechar: () => void }) {
+  const { usuario } = useSessao();
+  const [tipo, setTipo] = useState<TipoDecisaoGate>('aprovar');
+  const [comentario, setComentario] = useState('');
+  const [condicionantes, setCondicionantes] = useState('');
+  const [novaData, setNovaData] = useState(ep.fimPlanejado ?? '');
+  const confirmar = async () => {
+    if (!usuario) return;
+    if ((tipo === 'devolver' || tipo === 'cancelar' || tipo === 'reprogramar') && !comentario.trim()) return avisar('Escreva o motivo da decisão.');
+    if (tipo === 'condicionantes' && !condicionantes.trim()) return avisar('Liste ao menos uma condicionante.');
+    try {
+      await decidirGate(ep, usuario, { tipo, comentario, condicionantes: condicionantes.split('\n'), novaData });
+      avisar(`${ep.etapa.codigo}: ${DECISOES.find((d) => d[0] === tipo)![1].toLowerCase()}`);
+      onFechar();
+    } catch (e) {
+      avisar((e as Error).message);
+    }
+  };
+  return (
+    <Modal
+      titulo={`Decisão do gate ${ep.etapa.codigo} · ${ep.etapa.nome}`}
+      onFechar={onFechar}
+      rodape={
+        <>
+          <button className="btn" onClick={onFechar}>
+            Voltar
+          </button>
+          <button className={`btn ${tipo === 'cancelar' ? 'perigo-cheio' : 'prim'}`} onClick={confirmar}>
+            Registrar decisão
+          </button>
+        </>
+      }
+    >
+      {pendentes.length > 0 && <div className="aviso erro" style={{ marginBottom: 12 }}>Entregáveis mínimos sem entrega: {pendentes.join(', ')}.</div>}
+      <div className="lista-decisao" role="radiogroup" aria-label="Decisão">
+        {DECISOES.map(([v, r, d]) => (
+          <label key={v} className={tipo === v ? 'ativa' : ''}>
+            <input type="radio" name="decisao" checked={tipo === v} onChange={() => setTipo(v)} />
+            <span>
+              <b>{r}</b>
+              <small>{d}</small>
+            </span>
+          </label>
+        ))}
+      </div>
+      <div className="form" style={{ marginTop: 14 }}>
+        {tipo === 'condicionantes' && (
+          <label className="campo w12">
+            <span>Condicionantes (uma por linha)</span>
+            <textarea rows={3} value={condicionantes} onChange={(e) => setCondicionantes(e.target.value)} placeholder="Ex.: validar baseline do indicador com a Controladoria" />
+          </label>
+        )}
+        {tipo === 'reprogramar' && (
+          <label className="campo w6">
+            <span>Nova data do gate</span>
+            <input type="date" value={novaData} onChange={(e) => setNovaData(e.target.value)} />
+          </label>
+        )}
+        <label className="campo w12">
+          <span>{tipo === 'aprovar' || tipo === 'condicionantes' ? 'Comentário (opcional)' : 'Motivo'}</span>
+          <textarea rows={2} value={comentario} onChange={(e) => setComentario(e.target.value)} />
+        </label>
+      </div>
+    </Modal>
   );
 }

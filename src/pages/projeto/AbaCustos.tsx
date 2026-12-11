@@ -7,9 +7,9 @@ import { useSessao } from '../../session/sessao';
 import { atualizarProjeto } from '../../data/acoes';
 import { excluir, novoId, salvar } from '../../data/store';
 import { pode } from '../../domain/permissoes';
-import { distribuirPorMes, horasPrevistas } from '../../domain/custos';
+import { distribuirPorMes, horasPrevistas, orcamentoPorMes, resumoOrcamento } from '../../domain/custos';
 import { formatarData, formatarMoeda, hoje } from '../../domain/rules';
-import type { Apontamento, CustoDireto, Projeto } from '../../domain/types';
+import type { Apontamento, CustoDireto, OrcamentoMes, Projeto } from '../../domain/types';
 import { avisar, Carregando, Farol } from '../../ui/componentes';
 import { CORES, eixos, Grafico } from '../../ui/Grafico';
 import { KpiCard, moedaCurta, pct } from '../../ui/KpiCard';
@@ -39,8 +39,6 @@ export function AbaCustos({ base, projeto }: { base: Base; projeto: Projeto }) {
     const meses = [...new Set([...plano.keys(), ...apontamentos.map((a) => a.data.slice(0, 7)), ...custos.map((c) => c.data.slice(0, 7))])].sort();
     const { grid, eixo, tinta } = eixos();
     const porMes = (xs: { data: string }[], v: (x: never) => number) => meses.map((m) => xs.filter((x) => x.data.startsWith(m)).reduce((a, x) => a + v(x as never), 0));
-    let acH = 0;
-    let acP = 0;
     const hor: EChartsOption = {
       grid: { ...grid, top: 34 },
       tooltip: { trigger: 'axis' },
@@ -53,17 +51,17 @@ export function AbaCustos({ base, projeto }: { base: Base; projeto: Projeto }) {
         { type: 'line', name: 'Previstas (líder)', step: 'middle', showSymbol: false, lineStyle: { color: CORES.cinza, type: 'dashed', width: 2 }, itemStyle: { color: CORES.cinza }, data: meses.map((m) => Math.round((plano.get(m) ?? 0) * 10) / 10) },
       ],
     };
-    const acumulado = porMes(custos, (c: CustoDireto) => c.valor).map((v, i) => (meses[i] <= hoje().slice(0, 7) ? (acH += v) : null));
-    const previstoAc = meses.map((m) => (acP += (r.diretoOrcado * (plano.get(m) ?? 0)) / (r.horasPrevistas || 1)));
+    const o = resumoOrcamento(projeto, custos);
     const din: EChartsOption = {
       grid: { ...grid, top: 34 },
       tooltip: { trigger: 'axis', valueFormatter: (v) => (v == null ? '—' : moedaCurta(Number(v))) },
       legend: { right: 0, top: 0, textStyle: { color: tinta } },
-      xAxis: { type: 'category', data: meses.map(rotuloMes), boundaryGap: false, ...eixo, splitLine: { show: false } },
+      xAxis: { type: 'category', data: o.curva.meses.map(rotuloMes), boundaryGap: false, ...eixo, splitLine: { show: false } },
       yAxis: { type: 'value', ...eixo, axisLabel: { ...eixo.axisLabel, formatter: (v: number) => moedaCurta(v).replace('R$ ', '') } },
       series: [
-        { type: 'line', name: 'Realizado', smooth: true, symbolSize: 6, lineStyle: { color: CORES.verde, width: 3 }, itemStyle: { color: CORES.verde }, areaStyle: { color: 'rgba(21,125,60,0.12)' }, data: acumulado },
-        ...(r.diretoOrcado ? [{ type: 'line' as const, name: 'Orçado (ritmo do prazo)', smooth: true, showSymbol: false, lineStyle: { color: CORES.cinza, type: 'dashed' as const, width: 2 }, itemStyle: { color: CORES.cinza }, data: previstoAc }] : []),
+        { type: 'line', name: 'Orçado', smooth: true, showSymbol: false, lineStyle: { color: CORES.cinza, type: 'dashed', width: 2 }, itemStyle: { color: CORES.cinza }, data: o.curva.orcado },
+        { type: 'line', name: 'Realizado + comprometido', smooth: true, showSymbol: false, lineStyle: { color: CORES.limaEsc, width: 2 }, itemStyle: { color: CORES.limaEsc }, data: o.curva.comprometido },
+        { type: 'line', name: 'Realizado', smooth: true, symbolSize: 6, lineStyle: { color: CORES.verde, width: 3 }, itemStyle: { color: CORES.verde }, areaStyle: { color: 'rgba(21,125,60,0.12)' }, data: o.curva.realizado },
       ],
     };
     return { hor, din };
@@ -141,7 +139,8 @@ export function AbaCustos({ base, projeto }: { base: Base; projeto: Projeto }) {
               key={`o-${projeto.orcamentoDireto}`}
               defaultValue={projeto.orcamentoDireto?.toLocaleString('pt-BR') ?? ''}
               placeholder="0"
-              disabled={!gestor}
+              title={projeto.orcamentoMensal?.length ? 'Soma do orçamento mensal abaixo' : undefined}
+              disabled={!gestor || !!projeto.orcamentoMensal?.length}
               inputMode="decimal"
               onBlur={(e) => salvarPlano('orcamentoDireto', e.target.value)}
             />
@@ -151,6 +150,8 @@ export function AbaCustos({ base, projeto }: { base: Base; projeto: Projeto }) {
           </div>
         </div>
       </div>
+
+      <OrcamentoMensal projeto={projeto} custos={custos} podeOrcar={gestor} podeEtc={gestor || lider} />
 
       {graficos && (
         <div className="grade c2">
@@ -164,9 +165,9 @@ export function AbaCustos({ base, projeto }: { base: Base; projeto: Projeto }) {
           </div>
           <div className="card">
             <div className="card-topo">
-              <h2>Custo direto acumulado</h2>
+              <h2>Curva S de custo direto</h2>
             </div>
-            <div className="card-corpo">{custos.length ? <Grafico opcao={graficos.din} altura={230} /> : <div className="vazio">Sem custos lançados.</div>}</div>
+            <div className="card-corpo">{custos.length || orcamentoPorMes(projeto).length ? <Grafico opcao={graficos.din} altura={230} /> : <div className="vazio">Sem orçamento nem custos lançados.</div>}</div>
           </div>
         </div>
       )}
@@ -261,6 +262,8 @@ export function AbaCustos({ base, projeto }: { base: Base; projeto: Projeto }) {
               <tr>
                 <th>Data</th>
                 <th>Categoria</th>
+                <th>Natureza</th>
+                <th>Situação</th>
                 <th>Descrição</th>
                 <th className="direita">Valor (R$)</th>
                 <th />
@@ -280,6 +283,18 @@ export function AbaCustos({ base, projeto }: { base: Base; projeto: Projeto }) {
                           {k.nome}
                         </option>
                       ))}
+                    </select>
+                  </td>
+                  <td style={{ width: 100 }}>
+                    <select aria-label="Natureza" value={c.natureza ?? 'opex'} disabled={!podeLancarCusto} onChange={(e) => gravarC(c, { natureza: e.target.value as 'capex' | 'opex' })}>
+                      <option value="opex">OPEX</option>
+                      <option value="capex">CAPEX</option>
+                    </select>
+                  </td>
+                  <td style={{ width: 140 }}>
+                    <select aria-label="Situação do custo" value={c.situacao ?? 'realizado'} disabled={!podeLancarCusto} onChange={(e) => gravarC(c, { situacao: e.target.value as 'comprometido' | 'realizado' })}>
+                      <option value="realizado">Realizado</option>
+                      <option value="comprometido">Comprometido</option>
                     </select>
                   </td>
                   <td>
@@ -310,7 +325,7 @@ export function AbaCustos({ base, projeto }: { base: Base; projeto: Projeto }) {
               ))}
               {!custos.length && (
                 <tr>
-                  <td colSpan={5} className="vazio">
+                  <td colSpan={7} className="vazio">
                     Nenhum custo lançado.
                   </td>
                 </tr>
@@ -319,7 +334,7 @@ export function AbaCustos({ base, projeto }: { base: Base; projeto: Projeto }) {
             {custos.length > 0 && (
               <tfoot>
                 <tr>
-                  <td colSpan={3} className="fraco">Total</td>
+                  <td colSpan={5} className="fraco">Total realizado</td>
                   <td className="num direita" style={{ fontWeight: 650 }}>{formatarMoeda(r.diretoRealizado)}</td>
                   <td />
                 </tr>
@@ -327,6 +342,93 @@ export function AbaCustos({ base, projeto }: { base: Base; projeto: Projeto }) {
             )}
           </table>
         </div>
+      </div>
+    </div>
+  );
+}
+
+/** Orçamento mensal CAPEX/OPEX (gestor), comprometido, ETC (líder) e EAC. */
+function OrcamentoMensal({ projeto, custos, podeOrcar, podeEtc }: { projeto: Projeto; custos: CustoDireto[]; podeOrcar: boolean; podeEtc: boolean }) {
+  const { usuario } = useSessao();
+  const o = resumoOrcamento(projeto, custos);
+  const atual = orcamentoPorMes(projeto);
+  const meses = projeto.inicioPlanejado && projeto.fimPlanejado ? [...new Set([...distribuirPorMes(1, projeto.inicioPlanejado, projeto.fimPlanejado).keys(), ...atual.map((m) => m.mes)])].sort() : atual.map((m) => m.mes);
+  const linha = (mes: string): OrcamentoMes => atual.find((m) => m.mes === mes) ?? { mes, capex: 0, opex: 0 };
+  const gravarMes = (mes: string, campo: 'capex' | 'opex', texto: string) => {
+    if (!usuario) return;
+    const v = texto.trim() ? numero(texto) : 0;
+    if (Number.isNaN(v)) return avisar('Valor inválido');
+    if (v === linha(mes)[campo]) return;
+    const novo = meses.map((m) => (m === mes ? { ...linha(m), [campo]: Math.max(0, v) } : linha(m))).filter((m) => m.capex || m.opex);
+    const total = novo.reduce((a, m) => a + m.capex + m.opex, 0);
+    atualizarProjeto({ ...projeto, orcamentoMensal: novo, orcamentoDireto: total || undefined }, usuario);
+  };
+  const gravarEtc = (texto: string) => {
+    if (!usuario) return;
+    const v = texto.trim() ? numero(texto) : undefined;
+    if (v !== undefined && Number.isNaN(v)) return avisar('Valor inválido');
+    if (v === projeto.etcDireto) return;
+    atualizarProjeto({ ...projeto, etcDireto: v }, usuario).then(() => avisar('Estimativa para terminar atualizada'));
+  };
+  const estadoVac = o.bac ? (o.vac < 0 ? 'bad' : 'ok') : undefined;
+  return (
+    <div className="card">
+      <div className="card-topo">
+        <h2>Orçamento de custos diretos (CAPEX/OPEX)</h2>
+      </div>
+      <div className="card-corpo" style={{ display: 'grid', gap: 14 }}>
+        <div className="grade c5">
+          <KpiCard rotulo="Orçado (BAC)" valor={moedaCurta(o.bac)} nota={`CAPEX ${moedaCurta(o.capexOrcado)} · OPEX ${moedaCurta(o.opexOrcado)}`} />
+          <KpiCard rotulo="Realizado" valor={moedaCurta(o.realizado)} nota={`CAPEX ${moedaCurta(o.capexReal)} · OPEX ${moedaCurta(o.opexReal)}`} barra={o.bac ? o.realizado / o.bac : undefined} />
+          <KpiCard rotulo="Comprometido" valor={moedaCurta(o.comprometido)} nota="Pedidos e contratos ainda não pagos" />
+          <KpiCard rotulo="Estimativa no término (EAC)" valor={moedaCurta(o.eac)} nota={`Realizado + comprometido + ETC ${moedaCurta(o.etc)}`} />
+          <KpiCard rotulo="Variação (VAC)" valor={moedaCurta(o.vac)} nota={o.vac < 0 ? 'Estouro previsto' : 'Dentro do orçamento'} estado={estadoVac} />
+        </div>
+        <div className="form">
+          <label className="campo w3">
+            <span>Estimativa para terminar (ETC, R$)</span>
+            <input key={`etc-${projeto.etcDireto}`} defaultValue={projeto.etcDireto?.toLocaleString('pt-BR') ?? ''} placeholder={`${Math.max(0, o.bac - o.realizado - o.comprometido).toLocaleString('pt-BR')} (o que falta do orçamento)`} disabled={!podeEtc} inputMode="decimal" onBlur={(e) => gravarEtc(e.target.value)} />
+          </label>
+          <div className="campo w9 fraco" style={{ alignSelf: 'end', fontSize: 13 }}>
+            O gestor define o orçamento mês a mês; o líder lança os custos (realizado ou comprometido) e revisa a estimativa para terminar quando o ritmo mudar.
+          </div>
+        </div>
+        {meses.length > 0 && (
+          <div className="tabela-wrap">
+            <table className="tabela medicoes orcamento-mensal">
+              <thead>
+                <tr>
+                  <th />
+                  {meses.map((m) => (
+                    <th key={m} className="direita">{rotuloMes(m)}</th>
+                  ))}
+                  <th className="direita">Total</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(['capex', 'opex'] as const).map((campo) => (
+                  <tr key={campo}>
+                    <th>{campo.toUpperCase()}</th>
+                    {meses.map((m) => (
+                      <td key={m} style={{ minWidth: 92 }}>
+                        <input
+                          key={`${m}-${campo}-${linha(m)[campo]}`}
+                          aria-label={`${campo.toUpperCase()} ${rotuloMes(m)}`}
+                          defaultValue={linha(m)[campo] ? linha(m)[campo].toLocaleString('pt-BR') : ''}
+                          disabled={!podeOrcar}
+                          inputMode="decimal"
+                          style={{ textAlign: 'right' }}
+                          onBlur={(e) => gravarMes(m, campo, e.target.value)}
+                        />
+                      </td>
+                    ))}
+                    <td className="num direita" style={{ fontWeight: 650 }}>{moedaCurta(campo === 'capex' ? o.capexOrcado : o.opexOrcado)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     </div>
   );

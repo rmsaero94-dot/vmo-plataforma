@@ -7,7 +7,7 @@ import type { Indicadores } from '../../data/useIndicadores';
 import { beneficioMensal, curvaS, desempenhoKpi, ROTULO_FAIXA, type FaixaKpi } from '../../domain/indicadores';
 import { custoAreaRoi } from '../../domain/custos';
 import { formatarData, hoje, nomePessoa, type Farol } from '../../domain/rules';
-import type { Kpi, Projeto, Registro, StatusCategoria } from '../../domain/types';
+import { ROTULO_STATUS_BENEFICIO, type Kpi, type Projeto, type Registro, type StatusCategoria } from '../../domain/types';
 import { CORES } from '../../ui/Grafico';
 import type { AbaExcel } from '../../ui/excel';
 import { moedaCurta, pct } from '../../ui/KpiCard';
@@ -237,6 +237,7 @@ function colunasKpi(comProjeto: boolean): Tabela['colunas'] {
     { titulo: 'Realizado', tipo: 'num' },
     { titulo: 'Atingimento', tipo: 'pct' },
     { titulo: 'Faixa', largura: 18 },
+    { titulo: 'Status do benefício', largura: 16 },
     { titulo: 'Meses medidos', tipo: 'num', opcional: true },
     { titulo: 'Último mês', largura: 10, opcional: true },
   ];
@@ -248,7 +249,7 @@ function linhaKpi(c: Ctx, k: Kpi, codigoProjeto?: string) {
     ...(codigoProjeto !== undefined ? [codigoProjeto] : []),
     k.codigo, k.nome, c.base.lista('tipoKpi').find((t) => t.id === k.tipoId)?.nome ?? '', k.unidade,
     k.sentido === 'maior' ? 'Maior é melhor' : 'Menor é melhor',
-    ...[k.linhaBase, k.minimo, k.meta, k.superacao, d.realizado].map((v) => (v !== undefined && ehHora(k.unidade) ? formatarHoras(v) : v)), d.atingimento, d.faixa && ROTULO_FAIXA[d.faixa], d.meses,
+    ...[k.linhaBase, k.minimo, k.meta, k.superacao, d.realizado].map((v) => (v !== undefined && ehHora(k.unidade) ? formatarHoras(v) : v)), d.atingimento, d.faixa && ROTULO_FAIXA[d.faixa], ROTULO_STATUS_BENEFICIO[k.statusBeneficio ?? 'projetado'], d.meses,
     d.ultimoMes ? `${d.ultimoMes.slice(5)}/${d.ultimoMes.slice(0, 4)}` : '',
   ];
 }

@@ -1,6 +1,6 @@
 // Capacidade da equipe e custos dos projetos (puro, testável).
 // Regras iguais às do Estudo de Capacidade 2027 (planilha Rev.09).
-import type { Apontamento, Atividade, CustoArea, CustoDireto, ISODate, Pessoa, Porte, Projeto } from './types.ts';
+import type { Apontamento, Atividade, CustoArea, CustoDireto, ISODate, OrcamentoMes, Pessoa, Porte, Projeto } from './types.ts';
 import { farolPorDesvio, hoje, prazoDecorrido, type Farol } from './rules.ts';
 
 export interface ParametrosCapacidade {
@@ -140,7 +140,7 @@ export function resumoCusto(args: {
   const hh = (xs: Apontamento[]) => xs.reduce((a, x) => a + x.horas * args.valorHora(x.pessoaId), 0);
   const horasApontadas = doLider.reduce((a, x) => a + x.horas, 0);
   const horasSuporte = suporte.reduce((a, x) => a + x.horas, 0);
-  const diretoRealizado = args.custos.reduce((a, x) => a + x.valor, 0);
+  const diretoRealizado = args.custos.filter((x) => x.situacao !== 'comprometido').reduce((a, x) => a + x.valor, 0);
   const diretoOrcado = projeto.orcamentoDireto ?? 0;
   const prazo = prazoDecorrido(projeto.inicioPlanejado, projeto.fimPlanejado, args.ref);
   const consumos: number[] = [];
@@ -171,4 +171,61 @@ export function custoAreaRoi(lancamentos: CustoArea[], ano: string, orcadoAnual:
   if (doAno.length) return doAno.reduce((a, c) => a + c.valor, 0);
   const meses = ref.slice(0, 4) < ano ? 0 : ref.slice(0, 4) > ano ? 12 : Number(ref.slice(5, 7));
   return (orcadoAnual * meses) / 12;
+}
+
+// ---------- orçamento mensal, comprometido, EAC e curva S de custo ----------
+
+export interface ResumoOrcamento {
+  /** Orçamento total (BAC). */
+  bac: number;
+  capexOrcado: number;
+  opexOrcado: number;
+  realizado: number;
+  comprometido: number;
+  capexReal: number;
+  opexReal: number;
+  /** Estimativa para terminar. */
+  etc: number;
+  /** Estimativa no término = realizado + comprometido + ETC. */
+  eac: number;
+  /** Variação no término = BAC − EAC (negativo = estouro). */
+  vac: number;
+  curva: { meses: string[]; orcado: number[]; realizado: (number | null)[]; comprometido: (number | null)[] };
+}
+
+/** Orçamento por mês: o mensal do gestor ou, sem ele, o total distribuído igualmente no prazo (como OPEX). */
+export function orcamentoPorMes(p: Projeto): OrcamentoMes[] {
+  if (p.orcamentoMensal?.length) return [...p.orcamentoMensal].sort((a, b) => a.mes.localeCompare(b.mes));
+  if (!p.orcamentoDireto || !p.inicioPlanejado || !p.fimPlanejado) return [];
+  return [...distribuirPorMes(p.orcamentoDireto, p.inicioPlanejado, p.fimPlanejado)].map(([mes, v]) => ({ mes, capex: 0, opex: v }));
+}
+
+export function resumoOrcamento(p: Projeto, custos: CustoDireto[], ref: ISODate = hoje()): ResumoOrcamento {
+  const orc = orcamentoPorMes(p);
+  const capexOrcado = orc.reduce((a, m) => a + m.capex, 0);
+  const opexOrcado = orc.reduce((a, m) => a + m.opex, 0);
+  const bac = orc.length ? capexOrcado + opexOrcado : (p.orcamentoDireto ?? 0);
+  const real = custos.filter((c) => c.situacao !== 'comprometido');
+  const comp = custos.filter((c) => c.situacao === 'comprometido');
+  const soma = (xs: CustoDireto[]) => xs.reduce((a, c) => a + c.valor, 0);
+  const realizado = soma(real);
+  const comprometido = soma(comp);
+  const etc = p.etcDireto ?? Math.max(0, bac - realizado - comprometido);
+  const eac = realizado + comprometido + etc;
+  const meses = [...new Set([...orc.map((m) => m.mes), ...custos.map((c) => c.data.slice(0, 7))])].sort();
+  const atual = ref.slice(0, 7);
+  let ao = 0, ar = 0, ac = 0;
+  return {
+    bac, capexOrcado, opexOrcado, realizado, comprometido,
+    capexReal: soma(real.filter((c) => c.natureza === 'capex')),
+    opexReal: soma(real.filter((c) => c.natureza !== 'capex')),
+    etc, eac, vac: bac - eac,
+    curva: {
+      meses,
+      orcado: meses.map((m) => (ao += orc.filter((o) => o.mes === m).reduce((a, o) => a + o.capex + o.opex, 0))),
+      realizado: meses.map((m) => { ar += soma(real.filter((c) => c.data.startsWith(m))); return m <= atual ? ar : null; }),
+      // Realizado + comprometido (compromissos entram no mês em que foram emitidos).
+      comprometido: meses.map((m) => { ac += soma(custos.filter((c) => c.data.startsWith(m))); return m <= atual ? ac : null; }),
+    },
+  };
 }

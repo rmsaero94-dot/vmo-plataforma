@@ -2,7 +2,7 @@
 import { aplicarDatasReais } from '../domain/tarefas';
 import { db } from './db';
 import { novoId } from './store';
-import { gerarDatasEtapas, hoje, proximoCodigo, proximoCodigoSub } from '../domain/rules';
+import { gerarDatasEtapas, hoje, proximoCodigo, proximoCodigoSub, somarDias } from '../domain/rules';
 import { ETAPA_GERAL, type Auditoria, type EtapaProjeto, type Kpi, type Pessoa, type Projeto, type Registro, type Tarefa } from '../domain/types';
 import { entregaveisMinimos } from './geradores';
 import type { TarefaImportada } from '../domain/cronogramaExcel';
@@ -262,5 +262,62 @@ export async function importarTarefas(projetoId: string, novas: TarefaImportada[
     );
     await db.projetos.update(projetoId, { atualizadoEm: agora() });
     await auditar(pessoaId, projetoId, 'alterar', `Cronograma importado do Excel: ${novas.length} tarefas (${substituir ? 'substituiu' : 'acrescentou'})`);
+  });
+}
+
+/** Congela a baseline do cronograma: guarda as datas planejadas atuais de cada tarefa. Rebaseline exige justificativa. */
+export async function congelarBaseline(projeto: Projeto, autor: Pessoa, justificativa?: string) {
+  const em = agora();
+  await db.transaction('rw', [db.tarefas, db.projetos, db.auditoria], async () => {
+    const ts = await db.tarefas.where('projetoId').equals(projeto.id).toArray();
+    await db.tarefas.bulkPut(ts.map((t) => ({ ...t, baseInicio: t.inicio, baseFim: t.fim })));
+    const versao = (projeto.baselineVersao ?? 0) + 1;
+    await db.projetos.update(projeto.id, { baselineEm: em, baselineVersao: versao, atualizadoEm: em });
+    await auditar(autor.id, projeto.id, 'alterar', `Baseline ${versao} congelada (${ts.length} tarefas)${justificativa ? `: ${justificativa}` : ''}`);
+  });
+}
+
+export type TipoDecisaoGate = 'aprovar' | 'condicionantes' | 'devolver' | 'reprogramar' | 'cancelar';
+
+/**
+ * Decisão do gate pelo coordenador (Comitê): aprovar; aprovar com condicionantes (viram tarefas do líder na etapa seguinte);
+ * devolver; reprogramar a data do gate; cancelar o projeto. Tudo fica no histórico.
+ */
+export async function decidirGate(
+  ep: EtapaProjeto,
+  gestor: Pessoa,
+  d: { tipo: TipoDecisaoGate; comentario?: string; condicionantes?: string[]; novaData?: string },
+) {
+  const comentario = d.comentario?.trim() || undefined;
+  if (d.tipo === 'aprovar' || d.tipo === 'condicionantes' || d.tipo === 'devolver') {
+    const conds = d.tipo === 'condicionantes' ? (d.condicionantes ?? []).map((c) => c.trim()).filter(Boolean) : [];
+    const texto = conds.length ? `Aprovado com condicionantes: ${conds.join('; ')}${comentario ? `. ${comentario}` : ''}` : comentario;
+    await decidirEtapa(ep, gestor, d.tipo !== 'devolver', texto);
+    if (conds.length) {
+      const projeto = await db.projetos.get(ep.projetoId);
+      const ts = await db.tarefas.where('projetoId').equals(ep.projetoId).toArray();
+      const etapa = await db.etapas.get(ep.etapaId);
+      const inicio = hoje();
+      await db.tarefas.bulkAdd(
+        conds.map((c, i): Tarefa => ({
+          id: novoId(), projetoId: ep.projetoId, nome: `Condicionante ${etapa?.codigo ?? ''}: ${c}`, inicio, fim: somarDias(inicio, 14), progresso: 0,
+          situacao: 'a_fazer', marco: false, responsavelId: projeto?.liderId, etapaId: projeto?.etapaAtualId, ordem: ts.reduce((m, t) => Math.max(m, t.ordem), 0) + i + 1,
+        })),
+      );
+    }
+    return;
+  }
+  await db.transaction('rw', [db.etapasProjeto, db.projetos, db.lookups, db.auditoria], async () => {
+    if (d.tipo === 'reprogramar') {
+      if (!d.novaData) throw new Error('Informe a nova data do gate.');
+      await db.etapasProjeto.put({ ...ep, fimPlanejado: d.novaData, situacao: ep.situacao === 'aguardando_aprovacao' ? 'em_andamento' : ep.situacao, comentario: `Gate reprogramado para ${d.novaData.split('-').reverse().join('/')}${comentario ? `: ${comentario}` : ''}` });
+      await auditar(gestor.id, ep.projetoId, 'alterar', `Gate reprogramado de ${ep.fimPlanejado ?? '—'} para ${d.novaData}${comentario ? `: ${comentario}` : ''}`);
+    } else {
+      const cancelado = (await db.lookups.where('kind').equals('status').toArray()).find((l) => l.categoria === 'cancelado');
+      if (!cancelado) throw new Error('Cadastre um status da categoria "Cancelado" em Cadastros.');
+      await db.projetos.update(ep.projetoId, { statusId: cancelado.id, atualizadoEm: agora() });
+      await db.etapasProjeto.put({ ...ep, comentario: `Projeto cancelado no gate${comentario ? `: ${comentario}` : ''}` });
+      await auditar(gestor.id, ep.projetoId, 'alterar', `Projeto cancelado no gate${comentario ? `: ${comentario}` : ''}`);
+    }
   });
 }

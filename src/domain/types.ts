@@ -143,9 +143,16 @@ export interface Projeto {
   fimReal?: ISODate;
   /** Horas previstas do líder. Vazio = horas do porte × fator de liderança do líder. */
   horasPrevistas?: number;
-  /** Orçamento de custos diretos (compras, serviços), em R$. */
+  /** Orçamento de custos diretos (compras, serviços), em R$. Com orçamento mensal, é a soma dele. */
   orcamentoDireto?: number;
+  /** Orçamento mensal CAPEX/OPEX (plano do gestor). */
+  orcamentoMensal?: OrcamentoMes[];
+  /** Estimativa para terminar (ETC) dos custos diretos, informada pelo líder. Vazio = o que falta do orçamento. */
+  etcDireto?: number;
   observacoes?: string;
+  /** Quando a baseline do cronograma foi congelada (e quantas vezes). */
+  baselineEm?: string;
+  baselineVersao?: number;
   criadoPor: ID;
   criadoEm: string;
   atualizadoEm: string;
@@ -185,6 +192,11 @@ export interface Tarefa {
   ordem: number;
   /** Data em que chegou a 100% (alimenta a curva S realizada). */
   concluidaEm?: ISODate;
+  /** Baseline congelada (datas planejadas no momento do congelamento). */
+  baseInicio?: ISODate;
+  baseFim?: ISODate;
+  /** Predecessoras término-início: esta tarefa só começa depois do fim delas. */
+  predecessoras?: ID[];
 }
 
 export type Sentido = 'maior' | 'menor';
@@ -210,7 +222,15 @@ export interface Kpi {
   /** Início dos 12 meses de acompanhamento. Padrão: gate de entrega (C / G4). */
   inicioMedicao?: ISODate;
   ordem: number;
+  /** Ciclo do benefício: projetado → em estabilização → comprovado (comprovação só pelo coordenador). Vazio = projetado. */
+  statusBeneficio?: StatusBeneficio;
+  validadoPor?: ID;
+  validadoEm?: ISODate;
+  validacaoObs?: string;
 }
+
+export type StatusBeneficio = 'projetado' | 'estabilizacao' | 'comprovado';
+export const ROTULO_STATUS_BENEFICIO: Record<StatusBeneficio, string> = { projetado: 'Projetado', estabilizacao: 'Em estabilização', comprovado: 'Comprovado' };
 
 export interface Medicao {
   id: ID;
@@ -269,6 +289,17 @@ export interface CustoDireto {
   descricao: string;
   fornecedor?: string;
   valor: number;
+  /** CAPEX ou OPEX (vazio = OPEX). */
+  natureza?: 'capex' | 'opex';
+  /** Comprometido = pedido ou contrato emitido, ainda não pago. Vazio = realizado. */
+  situacao?: 'comprometido' | 'realizado';
+}
+
+/** Orçamento de custos diretos de um mês. */
+export interface OrcamentoMes {
+  mes: string; // AAAA-MM
+  capex: number;
+  opex: number;
 }
 
 /** Custo mensal da área (VMO). Visível só ao gestor; é o denominador do ROI. */

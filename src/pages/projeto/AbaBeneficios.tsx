@@ -7,7 +7,9 @@ import { useSessao } from '../../session/sessao';
 import { excluir, salvar, useTabela } from '../../data/store';
 import { desempenhoKpi, faixaKpi, inicioMedicaoPadrao, mesesMedicao, ROTULO_FAIXA } from '../../domain/indicadores';
 import { formatarData } from '../../domain/rules';
-import type { Kpi, Medicao, Projeto } from '../../domain/types';
+import { ROTULO_STATUS_BENEFICIO, type Kpi, type Medicao, type Projeto, type StatusBeneficio } from '../../domain/types';
+import { pode } from '../../domain/permissoes';
+import { hoje, nomePessoa } from '../../domain/rules';
 import { CORES, eixos, Grafico } from '../../ui/Grafico';
 import { pct } from '../../ui/KpiCard';
 import { AGREGACAO, formatarValor } from './EditorKpis';
@@ -96,6 +98,7 @@ function CartaoKpi({ base, kpi, medicoes, inicio, podeEditar }: { base: Base; kp
         <span className="tag" title={kpi.sentido === 'maior' ? 'Maior é melhor' : 'Menor é melhor'}>
           {kpi.sentido === 'maior' ? <ArrowUp size={12} /> : <ArrowDown size={12} />} {kpi.sentido === 'maior' ? 'Maior melhor' : 'Menor melhor'}
         </span>
+        <StatusDoBeneficio base={base} kpi={kpi} podeEditar={podeEditar} />
         <span className={`tag ${estado}`} style={{ marginLeft: 'auto' }}>
           {desemp.faixa ? `${ROTULO_FAIXA[desemp.faixa]} · ` : ''}Atingimento {pct(desemp.atingimento)}
         </span>
@@ -148,6 +151,37 @@ function CartaoKpi({ base, kpi, medicoes, inicio, podeEditar }: { base: Base; kp
         )}
       </div>
     </div>
+  );
+}
+
+/** Status do benefício: líder move entre projetado e em estabilização; só o coordenador marca comprovado (validação). */
+function StatusDoBeneficio({ base, kpi, podeEditar }: { base: Base; kpi: Kpi; podeEditar: boolean }) {
+  const { usuario } = useSessao();
+  const st = kpi.statusBeneficio ?? 'projetado';
+  const gestor = pode.aprovar(usuario);
+  const mudar = (novo: StatusBeneficio) => {
+    if (!usuario) return;
+    const comprovado = novo === 'comprovado';
+    salvar(
+      'kpis',
+      { ...kpi, statusBeneficio: novo, validadoPor: comprovado ? usuario.id : undefined, validadoEm: comprovado ? hoje() : undefined },
+      usuario.id,
+      'alterar',
+      `${kpi.codigo}: benefício ${ROTULO_STATUS_BENEFICIO[novo].toLowerCase()}`,
+    );
+  };
+  const classe = st === 'comprovado' ? 'ok' : st === 'estabilizacao' ? 'alerta' : '';
+  const titulo = st === 'comprovado' && kpi.validadoPor ? `Validado por ${nomePessoa(base.pessoas, kpi.validadoPor)} em ${formatarData(kpi.validadoEm)}` : 'Status do benefício';
+  // Comprovado só o coordenador muda; o líder não volta um benefício comprovado.
+  if (!podeEditar || (st === 'comprovado' && !gestor)) return <span className={`tag ${classe}`} title={titulo}>{ROTULO_STATUS_BENEFICIO[st]}</span>;
+  return (
+    <select className={`tag-select ${classe}`} aria-label="Status do benefício" title={titulo} value={st} onChange={(e) => mudar(e.target.value as StatusBeneficio)}>
+      <option value="projetado">Projetado</option>
+      <option value="estabilizacao">Em estabilização</option>
+      <option value="comprovado" disabled={!gestor}>
+        Comprovado{gestor ? '' : ' (coordenador valida)'}
+      </option>
+    </select>
   );
 }
 

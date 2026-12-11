@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router';
-import { ArrowLeftRight, BarChart3, PanelLeftClose, PanelLeftOpen, CheckSquare, Gauge, Database, FileText, FolderKanban, Home, Menu, Monitor, Moon, SlidersHorizontal, Sun, X } from 'lucide-react';
+import { ListChecks, ArrowLeftRight, BarChart3, PanelLeftClose, PanelLeftOpen, CheckSquare, Gauge, Database, FileText, FolderKanban, Home, Menu, Monitor, Moon, SlidersHorizontal, Sun, X } from 'lucide-react';
 import vmo from '../assets/brand/vmo.png';
 import { useSessao } from '../session/sessao';
 import { useTema, type PreferenciaTema } from '../session/tema';
@@ -62,6 +62,9 @@ export function Layout() {
           </NavLink>
           <NavLink to="/portfolio" title="Portfólio">
             <FolderKanban {...ic} /> <span className="txt-nav">Portfólio</span>
+          </NavLink>
+          <NavLink to="/tarefas" title="Tarefas">
+            <ListChecks {...ic} /> <span className="txt-nav">Tarefas</span>
           </NavLink>
           <NavLink to="/relatorios" title="Relatórios">
             <FileText {...ic} /> <span className="txt-nav">Relatórios</span>
