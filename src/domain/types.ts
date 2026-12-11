@@ -171,8 +171,12 @@ export interface Tarefa {
   projetoId: ID;
   paiId?: ID;
   nome: string;
+  /** Início e fim planejados. */
   inicio: ISODate;
   fim: ISODate;
+  inicioReal?: ISODate;
+  fimReal?: ISODate;
+  /** Derivado das datas reais (0 ou 100); mantido para a curva S e o avanço. */
   progresso: number; // 0 a 100
   responsavelId?: ID;
   situacao: SituacaoTarefa;

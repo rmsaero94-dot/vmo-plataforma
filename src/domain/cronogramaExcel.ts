@@ -1,7 +1,7 @@
 // Modelo Excel de cronograma: colunas, leitura tolerante e validação. Sem dependência de tela ou banco.
-import type { ISODate, SituacaoTarefa } from './types.ts';
+import type { ISODate } from './types.ts';
 
-export const COLUNAS_CRONOGRAMA = ['Etapa', 'Tarefa', 'Responsável', 'Início', 'Fim', '% concluído', 'Marco'] as const;
+export const COLUNAS_CRONOGRAMA = ['Etapa', 'Tarefa', 'Responsável', 'Início planejado', 'Fim planejado', 'Início real', 'Fim real', 'Marco'] as const;
 
 export interface TarefaImportada {
   linha: number;
@@ -10,8 +10,8 @@ export interface TarefaImportada {
   responsavelId?: string;
   inicio: ISODate;
   fim: ISODate;
-  progresso: number;
-  situacao: SituacaoTarefa;
+  inicioReal?: ISODate;
+  fimReal?: ISODate;
   marco: boolean;
 }
 
@@ -76,12 +76,15 @@ export function interpretarCronograma(
     etapa: col('Etapa'),
     tarefa: col('Tarefa'),
     resp: col('Responsável'),
-    inicio: col('Início'),
-    fim: col('Fim'),
+    inicio: col('Início planejado') >= 0 ? col('Início planejado') : col('Início'),
+    fim: col('Fim planejado') >= 0 ? col('Fim planejado') : col('Fim'),
+    inicioReal: col('Início real'),
+    fimReal: col('Fim real'),
+    // Modelo antigo (até a inc8) tinha "% concluído": 100% vira fim real = fim planejado.
     pct: cab.findIndex((x) => x.startsWith('%') || x.startsWith('percent')),
     marco: col('Marco'),
   };
-  if (c.inicio < 0 || c.fim < 0) return { tarefas: [], erros: ['Faltam as colunas "Início" e "Fim".'], avisos };
+  if (c.inicio < 0 || c.fim < 0) return { tarefas: [], erros: ['Faltam as colunas "Início planejado" e "Fim planejado".'], avisos };
 
   const etapa = (v: unknown) => {
     const n = normalizar(v);
@@ -109,6 +112,14 @@ export function interpretarCronograma(
     if (fim < inicio) return erros.push(`Linha ${linha} ("${nome}"): fim antes do início.`);
     const progresso = c.pct >= 0 ? lerPercentual(l[c.pct]) : 0;
     if (progresso === undefined) return erros.push(`Linha ${linha} ("${nome}"): % concluído inválido.`);
+    const celula = (i: number) => (i >= 0 && String(l[i] ?? '').trim() !== '' ? l[i] : undefined);
+    let inicioReal = celula(c.inicioReal) !== undefined ? lerData(l[c.inicioReal]) : undefined;
+    let fimReal = celula(c.fimReal) !== undefined ? lerData(l[c.fimReal]) : undefined;
+    if ((celula(c.inicioReal) !== undefined && !inicioReal) || (celula(c.fimReal) !== undefined && !fimReal))
+      return erros.push(`Linha ${linha} ("${nome}"): data real inválida.`);
+    if (progresso >= 100 && !fimReal) fimReal = fim;
+    if ((progresso > 0 || fimReal) && !inicioReal) inicioReal = fimReal && fimReal < inicio ? fimReal : inicio;
+    if (inicioReal && fimReal && fimReal < inicioReal) return erros.push(`Linha ${linha} ("${nome}"): fim real antes do início real.`);
     const e = c.etapa >= 0 ? etapa(l[c.etapa]) : undefined;
     if (c.etapa >= 0 && normalizar(l[c.etapa]) && !e) avisos.push(`Linha ${linha}: etapa "${l[c.etapa]}" não existe neste projeto; tarefa ficará sem etapa.`);
     const p = c.resp >= 0 ? pessoa(l[c.resp]) : undefined;
@@ -120,9 +131,9 @@ export function interpretarCronograma(
       responsavelId: p?.id,
       inicio,
       fim,
-      progresso,
+      ...(inicioReal ? { inicioReal } : {}),
+      ...(fimReal ? { fimReal } : {}),
       marco,
-      situacao: progresso >= 100 ? 'concluida' : progresso > 0 ? 'em_andamento' : 'a_fazer',
     });
   });
   if (!tarefas.length && !erros.length) erros.push('Nenhuma tarefa preenchida no arquivo.');

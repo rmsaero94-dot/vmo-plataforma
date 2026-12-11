@@ -47,16 +47,34 @@ test('interpreta linhas, casa etapa e responsável, e aponta erros', () => {
   );
   assert.equal(r.tarefas.length, 3);
   assert.deepEqual(
-    r.tarefas.map((t) => [t.nome, t.etapaId, t.responsavelId, t.inicio, t.fim, t.progresso, t.situacao, t.marco]),
+    r.tarefas.map((t) => [t.nome, t.etapaId, t.responsavelId, t.inicio, t.fim, t.inicioReal, t.fimReal, t.marco]),
     [
-      ['Project Charter', 'e-d', 'p1', '2027-01-04', '2027-01-15', 100, 'concluida', false],
-      ['Coleta de dados', 'e-m', 'p2', '2027-01-18', '2027-02-05', 25, 'em_andamento', false],
-      ['Gate D', undefined, undefined, '2027-01-15', '2027-01-15', 0, 'a_fazer', true],
+      ['Project Charter', 'e-d', 'p1', '2027-01-04', '2027-01-15', '2027-01-04', '2027-01-15', false],
+      ['Coleta de dados', 'e-m', 'p2', '2027-01-18', '2027-02-05', '2027-01-18', undefined, false],
+      ['Gate D', undefined, undefined, '2027-01-15', '2027-01-15', undefined, undefined, true],
     ],
   );
   assert.equal(r.erros.length, 2);
   assert.match(r.erros[0], /Linha 7/);
   assert.equal(r.avisos.length, 2);
+});
+
+test('modelo novo com datas planejadas e reais', () => {
+  const r = interpretarCronograma(
+    [
+      ['Etapa', 'Tarefa', 'Responsável', 'Início planejado', 'Fim planejado', 'Início real', 'Fim real', 'Marco'],
+      ['D', 'Charter', '', '04/01/2027', '15/01/2027', '06/01/2027', '20/01/2027', ''],
+      ['D', 'SIPOC', '', '04/01/2027', '15/01/2027', '05/01/2027', '', ''],
+      ['D', 'Ruim', '', '04/01/2027', '15/01/2027', '10/01/2027', '08/01/2027', ''],
+      ['D', 'Data torta', '', '04/01/2027', '15/01/2027', 'ontem', '', ''],
+    ],
+    ctx,
+  );
+  assert.deepEqual(r.tarefas.map((t) => [t.nome, t.inicioReal, t.fimReal]), [
+    ['Charter', '2027-01-06', '2027-01-20'],
+    ['SIPOC', '2027-01-05', undefined],
+  ]);
+  assert.equal(r.erros.length, 2);
 });
 
 test('arquivo sem cabeçalho', () => {

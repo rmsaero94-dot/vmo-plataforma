@@ -1,6 +1,7 @@
 import { gerarId } from '../domain/id';
 import type { Transaction } from 'dexie';
-import type { Atividade, Etapa, Lookup, Parametro, Pessoa, Projeto } from '../domain/types';
+import type { Atividade, Etapa, Lookup, Parametro, Pessoa, Projeto, Tarefa } from '../domain/types';
+import { aplicarDatasReais } from '../domain/tarefas';
 import { MINIMOS, RECOMENDADOS } from './artefatos';
 import { atividadesIniciais, CATEGORIAS_CUSTO, FATORES, HORAS_CARTEIRA, PARAMETROS_V3 } from './capacidade-inicial';
 import { classificar, entregaveisMinimos, kpisDoTexto, lookupsNovos } from './geradores';
@@ -82,4 +83,17 @@ export async function migrarParaV5(tx: Transaction) {
 export async function migrarParaV7(tx: Transaction) {
   const params = tx.table<Parametro, string>('parametros');
   if (!(await params.get('status.diasCorte'))) await params.put({ chave: 'status.diasCorte', valor: 7 });
+}
+
+/** v8: tarefas com datas reais no lugar do % manual. Concluída ganha fim real; iniciada ganha início real. */
+export async function migrarParaV8(tx: Transaction) {
+  await tx
+    .table<Tarefa, string>('tarefas')
+    .toCollection()
+    .modify((t) => {
+      if (t.situacao === 'concluida' && !t.fimReal) t.fimReal = t.concluidaEm ?? t.fim;
+      if ((t.fimReal || t.situacao === 'em_andamento' || t.progresso > 0) && !t.inicioReal) t.inicioReal = t.fimReal && t.fimReal < t.inicio ? t.fimReal : t.inicio;
+      Object.assign(t, aplicarDatasReais(t));
+      if (!t.fimReal && t.situacao !== 'cancelada') delete t.concluidaEm;
+    });
 }

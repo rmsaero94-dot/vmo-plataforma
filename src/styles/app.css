@@ -322,7 +322,7 @@ input[type='checkbox'] { accent-color: var(--verde); width: 16px; height: 16px; 
 .gantt-box .wx-willow-dark-theme { --wx-gantt-summary-color: #3c5a4a; }
 
 /* ---------- Responsivo ---------- */
-@media (max-width: 1200px) {
+@media (max-width: 760px) {
   .grade.c6 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .grade.c5 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .saude { grid-template-columns: 1fr 1fr; }
@@ -330,7 +330,7 @@ input[type='checkbox'] { accent-color: var(--verde); width: 16px; height: 16px; 
   .painel-etapa > header { grid-template-columns: 36px 1fr minmax(120px, auto); }
   .painel-etapa > header .opc { display: none; }
 }
-@media (max-width: 1024px) {
+@media (max-width: 760px) {
   .shell { grid-template-columns: 1fr; }
   .side { position: fixed; inset: 0 auto 0 0; width: 264px; transform: translateX(-100%); transition: transform 0.2s ease; box-shadow: var(--sombra-alta); }
   .shell.menu-aberto .side { transform: none; }
@@ -468,7 +468,7 @@ input[type='checkbox'] { accent-color: var(--verde); width: 16px; height: 16px; 
 .tabela.compacta td.num { white-space: nowrap; }
 .card .tabela.compacta th:first-child, .card .tabela.compacta td:first-child { padding-left: 12px; }
 .card .tabela.compacta th:last-child, .card .tabela.compacta td:last-child { padding-right: 12px; }
-@media (max-width: 1024px) {
+@media (max-width: 760px) {
   .topo .recolher-btn { display: none; }
   .shell.recolhido { grid-template-columns: 1fr; }
   .shell.recolhido .nav .txt-nav, .shell.recolhido .nav-titulo, .shell.recolhido .side .rodape .txt-nav { display: revert; }
@@ -509,3 +509,33 @@ tr.apagada td { opacity: 0.55; }
 .kpi-card.compacto .nota { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .kpi-card.compacto .barra { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; margin: 0; border-radius: 0; }
 .grade.faixa-kpi { gap: 10px; }
+
+/* Telas de 15" (1280 a 1440 px): a página mantém largura mínima e rola na horizontal em vez de espremer;
+   abaixo de 760 px vale o layout de celular. */
+@media screen and (min-width: 761px) {
+  .pagina { min-width: 1100px; }
+}
+@media screen and (max-width: 1440px) {
+  .conteudo { padding: 20px 16px 40px; }
+  .topo { padding: 12px 16px; }
+}
+
+/* Cronograma: datas planejadas e reais, filtros nos cabeçalhos */
+.tabela.cronograma { table-layout: fixed; min-width: 1176px; }
+.tabela.cronograma input, .tabela.cronograma select { font-size: 13px; }
+.tabela.cronograma input[type='date']::-webkit-calendar-picker-indicator { margin-left: 2px; padding: 0; }
+.tabela.cronograma th, .tabela.cronograma td { padding-left: 4px; padding-right: 4px; overflow: hidden; text-overflow: ellipsis; }
+.card .tabela.cronograma th:first-child, .card .tabela.cronograma td:first-child { padding-left: 12px; }
+.tabela.cronograma .c-etapa { width: 72px; }
+.tabela.cronograma .c-resp { width: 128px; }
+.tabela.cronograma .c-data { width: 116px; white-space: normal; line-height: 1.2; }
+.tabela.cronograma .c-status { width: 154px; }
+.tabela.cronograma .c-marco { width: 56px; text-align: center; }
+.tabela.cronograma .c-acoes { width: 80px; }
+.tabela.cronograma input[type='date'] { font-variant-numeric: tabular-nums; padding: 6px 4px; }
+.tabela.cronograma input.tardio { color: var(--bad-txt); font-weight: 600; }
+.tabela.cronograma td.acoes-linha { white-space: nowrap; text-align: right; overflow: visible; }
+.tabela.cronograma td.acoes-linha .btn + .btn { margin-left: 2px; }
+.tabela .linha-filtros th { padding-top: 0; padding-bottom: 8px; font-weight: 400; text-transform: none; letter-spacing: 0; }
+.tabela .linha-filtros input, .tabela .linha-filtros select { border: 1px solid var(--line-2); background: var(--input); font-size: 12px; padding: 5px 6px; }
+.tabela .linha-filtros select:has(option:checked:not([value=''])) , .tabela .linha-filtros input:not(:placeholder-shown) { border-color: var(--acento); }

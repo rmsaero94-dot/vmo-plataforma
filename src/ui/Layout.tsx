@@ -28,7 +28,11 @@ export function Layout() {
   const local = useLocation();
   const [menuAberto, setMenuAberto] = useState(false);
   // No computador o menu lateral pode ficar recolhido (só ícones); a escolha fica salva.
-  const [recolhido, setRecolhido] = useState(() => localStorage.getItem('vmo.menuRecolhido') === '1');
+  const [recolhido, setRecolhido] = useState(() => {
+    const salvo = localStorage.getItem('vmo.menuRecolhido');
+    // Sem escolha salva: em telas até 1440 px (notebooks de 15") começa recolhido para dar espaço ao conteúdo.
+    return salvo === null ? window.innerWidth <= 1440 : salvo === '1';
+  });
   const alternarRecolhido = () => {
     localStorage.setItem('vmo.menuRecolhido', recolhido ? '0' : '1');
     setRecolhido(!recolhido);

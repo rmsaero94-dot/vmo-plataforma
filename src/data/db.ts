@@ -22,7 +22,7 @@ import type {
   StatusSemanal,
   Tarefa,
 } from '../domain/types';
-import { migrarParaV2, migrarParaV3, migrarParaV5, migrarParaV7 } from './migracoes';
+import { migrarParaV2, migrarParaV3, migrarParaV5, migrarParaV7, migrarParaV8 } from './migracoes';
 import { middlewareCarimbo } from './carimbo';
 
 /** Foto dos registros de um projeto na última troca de pacote (para saber o que foi excluído depois). */
@@ -98,6 +98,7 @@ export class VmoDB extends Dexie {
     this.version(6).stores({ sincronias: 'projetoId' });
     // v7 (incremento 8): status semanal; riscos, issues e decisões.
     this.version(7).stores({ statusSemanais: 'id, projetoId, data', riscos: 'id, projetoId' }).upgrade((tx) => migrarParaV7(tx));
+    this.version(8).stores({}).upgrade((tx) => migrarParaV8(tx));
     this.use(middlewareCarimbo);
   }
 }

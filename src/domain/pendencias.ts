@@ -1,4 +1,5 @@
 // Pendências de cada pessoa, calculadas a partir dos dados (nada é guardado). Sem e-mail: aparecem no sino e na Minha mesa.
+import { emAtraso } from './tarefas.ts';
 import type { PontoAtencao, StatusSemanal, Entregavel, Etapa, EtapaProjeto, ISODate, Kpi, Medicao, Pessoa, Projeto, StatusCategoria, Tarefa } from './types.ts';
 import { diasEntre, somarMeses } from './rules.ts';
 import { diasSemStatus, vencidos } from './status.ts';
@@ -85,7 +86,7 @@ export function pendencias(u: Pessoa | undefined, d: DadosPendencias, ref: ISODa
     // Tarefas e entregáveis sob responsabilidade da pessoa, em projetos em execução.
     const ativos = new Set(emExecucao.map((p) => p.id));
     const codigo = (id: string) => d.projetos.find((p) => p.id === id)?.codigo ?? '';
-    const atrasadas = d.tarefas.filter((t) => ativos.has(t.projetoId) && t.responsavelId === u.id && t.fim < ref && t.situacao !== 'concluida' && t.situacao !== 'cancelada');
+    const atrasadas = d.tarefas.filter((t) => ativos.has(t.projetoId) && t.responsavelId === u.id && emAtraso(t, ref));
     for (const projetoId of new Set(atrasadas.map((t) => t.projetoId))) {
       const ts = atrasadas.filter((t) => t.projetoId === projetoId);
       lista.push({ id: `tar-${projetoId}`, projetoId, aba: 'cronograma', gravidade: 'media', texto: `${ts.length} tarefa(s) atrasada(s) em ${codigo(projetoId)}`, detalhe: ts.slice(0, 3).map((t) => t.nome).join(', ') });

@@ -1,4 +1,5 @@
 // Cálculos de indicadores (puros, testáveis): KPIs de benefício, avanço físico, curva S, previsão das etapas.
+import { emAtraso } from './tarefas.ts';
 import type { Agregacao, EtapaProjeto, ISODate, Kpi, Medicao, Tarefa } from './types';
 import { deISO, diasEntre, hoje, paraISO, somarMeses, type Farol } from './rules.ts';
 
@@ -220,7 +221,7 @@ export function resumoProjeto(d: DadosIndicadores, ref: ISODate = hoje()): Resum
     entregaveisProntos: d.entregaveis.filter((e) => e.situacao === 'entregue' || e.situacao === 'aprovado').length,
     entregaveisTotal: d.entregaveis.length,
     tarefasTotal: validasT.length,
-    tarefasAtrasadas: validasT.filter((t) => t.situacao !== 'concluida' && t.fim < ref).length,
+    tarefasAtrasadas: validasT.filter((t) => emAtraso(t, ref)).length,
     beneficioRealizado,
     beneficioMeta,
     hardSaving,

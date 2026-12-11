@@ -1,4 +1,5 @@
 import { ehHora, formatarHoras } from '../../domain/horas';
+import { emAtraso, ROTULO_STATUS_TAREFA, statusTarefa } from '../../domain/tarefas';
 import { abertos, criticidade, TAG_CRITICIDADE, TIPO_PONTO } from '../../domain/status';
 // Monta os relatórios como dados neutros (destaques, gráficos e tabelas). A mesma estrutura vira tela, PDF (impressão) e Excel.
 import type { Base } from '../../data/useBase';
@@ -311,8 +312,8 @@ export function relatorioProjeto(c: Ctx, p: Projeto, registros: Registro[]): Rel
       {
         nome: 'Tarefas',
         titulo: 'Tarefas abertas até os próximos 30 dias',
-        colunas: [{ titulo: 'Tarefa', largura: 44 }, { titulo: 'Responsável', largura: 18 }, { titulo: 'Início', tipo: 'data' }, { titulo: 'Fim', tipo: 'data' }, { titulo: '% concluído', tipo: 'pct' }, { titulo: 'Situação', largura: 12 }],
-        linhas: tarefas.map((t) => [t.nome, nomePessoa(base.pessoas, t.responsavelId), t.inicio, t.fim, t.progresso / 100, t.fim < ref ? 'Atrasada' : 'No prazo']),
+        colunas: [{ titulo: 'Tarefa', largura: 44 }, { titulo: 'Responsável', largura: 18 }, { titulo: 'Início planejado', tipo: 'data' }, { titulo: 'Fim planejado', tipo: 'data' }, { titulo: 'Início real', tipo: 'data' }, { titulo: 'Status', largura: 14 }],
+        linhas: tarefas.map((t) => [t.nome, nomePessoa(base.pessoas, t.responsavelId), t.inicio, t.fim, t.inicioReal, ROTULO_STATUS_TAREFA[statusTarefa(t, ref)]]),
         vazio: 'Nenhuma tarefa aberta no período.',
       },
       {
@@ -433,7 +434,7 @@ export function relatorioPerformance(c: Ctx): Relatorio {
         desvio: comTarefas.length ? comTarefas.reduce((a, r) => a + (r.avancoReal - r.avancoPrevisto), 0) / comTarefas.length : undefined,
         concluidas: minhas.filter((t) => t.situacao === 'concluida').length,
         abertas: abertas.length,
-        atrasadas: abertas.filter((t) => t.fim < ref).length,
+        atrasadas: abertas.filter((t) => emAtraso(t, ref)).length,
         // Horas como líder do projeto x como suporte em projetos de outros líderes.
         horas: Math.round(ind.apontamentos.filter((a) => a.pessoaId === u.id && a.data.startsWith(c.ano) && liderDe(a.projetoId) === u.id).reduce((a, x) => a + x.horas, 0)),
         horasSuporte: Math.round(ind.apontamentos.filter((a) => a.pessoaId === u.id && a.data.startsWith(c.ano) && liderDe(a.projetoId) !== u.id).reduce((a, x) => a + x.horas, 0)),

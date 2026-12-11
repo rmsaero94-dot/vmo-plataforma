@@ -1,4 +1,5 @@
 // Operações de negócio que mexem em mais de uma tabela.
+import { aplicarDatasReais } from '../domain/tarefas';
 import { db } from './db';
 import { novoId } from './store';
 import { gerarDatasEtapas, hoje, proximoCodigo, proximoCodigoSub } from '../domain/rules';
@@ -247,11 +248,14 @@ export async function importarTarefas(projetoId: string, novas: TarefaImportada[
     if (substituir) await db.tarefas.bulkDelete(atuais.map((t) => t.id));
     const ordem = substituir ? 0 : atuais.reduce((m, t) => Math.max(m, t.ordem), 0);
     await db.tarefas.bulkAdd(
-      novas.map((t, i): Tarefa => ({
-        id: novoId(), projetoId, nome: t.nome, inicio: t.inicio, fim: t.fim, progresso: t.progresso, situacao: t.situacao, marco: t.marco,
-        etapaId: t.etapaId, responsavelId: t.responsavelId ?? projeto?.liderId, ordem: ordem + i + 1,
-        ...(t.situacao === 'concluida' ? { concluidaEm: t.fim } : {}),
-      })),
+      novas.map((t, i): Tarefa =>
+        aplicarDatasReais({
+          id: novoId(), projetoId, nome: t.nome, inicio: t.inicio, fim: t.fim, progresso: 0, situacao: 'a_fazer', marco: t.marco,
+          etapaId: t.etapaId, responsavelId: t.responsavelId ?? projeto?.liderId, ordem: ordem + i + 1,
+          ...(t.inicioReal ? { inicioReal: t.inicioReal } : {}),
+          ...(t.fimReal ? { fimReal: t.fimReal } : {}),
+        }),
+      ),
     );
     await db.projetos.update(projetoId, { atualizadoEm: agora() });
     await auditar(pessoaId, projetoId, 'alterar', `Cronograma importado do Excel: ${novas.length} tarefas (${substituir ? 'substituiu' : 'acrescentou'})`);

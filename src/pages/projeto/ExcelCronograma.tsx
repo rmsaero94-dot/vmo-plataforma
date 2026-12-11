@@ -23,15 +23,15 @@ export function ExcelCronograma({ base, projeto, tarefas, podeEditar }: { base: 
     const cod = (id?: string) => etapas.find((e) => e.etapaId === id)?.etapa.codigo ?? '';
     const exemplo = !tarefas.length;
     const linhas = exemplo
-      ? etapas.slice(0, 2).map((e) => [e.etapa.codigo, `Exemplo: atividade da etapa ${e.etapa.nome}`, nomePessoa(base.pessoas, projeto.liderId), e.inicioPlanejado, e.fimPlanejado, 0, 'Não'])
-      : tarefas.filter((t) => t.situacao !== 'cancelada').map((t) => [cod(t.etapaId), t.nome, nomePessoa(base.pessoas, t.responsavelId), t.inicio, t.fim, t.progresso / 100, t.marco ? 'Sim' : 'Não']);
+      ? etapas.slice(0, 2).map((e) => [e.etapa.codigo, `Exemplo: atividade da etapa ${e.etapa.nome}`, nomePessoa(base.pessoas, projeto.liderId), e.inicioPlanejado, e.fimPlanejado, undefined, undefined, 'Não'])
+      : tarefas.filter((t) => t.situacao !== 'cancelada').map((t) => [cod(t.etapaId), t.nome, nomePessoa(base.pessoas, t.responsavelId), t.inicio, t.fim, t.inicioReal, t.fimReal ?? (t.situacao === 'concluida' ? t.concluidaEm : undefined), t.marco ? 'Sim' : 'Não']);
     try {
       await baixarExcel(`Cronograma ${projeto.codigo}`, [
         {
           nome: 'Cronograma',
           colunas: COLUNAS_CRONOGRAMA.map((titulo) => ({
             titulo,
-            tipo: titulo === 'Início' || titulo === 'Fim' ? ('data' as const) : titulo === '% concluído' ? ('pct' as const) : undefined,
+            tipo: /^(Início|Fim) /.test(titulo) ? ('data' as const) : undefined,
             largura: titulo === 'Tarefa' ? 50 : titulo === 'Responsável' ? 22 : titulo === 'Etapa' ? 8 : 13,
           })),
           linhas,
@@ -43,8 +43,8 @@ export function ExcelCronograma({ base, projeto, tarefas, podeEditar }: { base: 
             ['Etapa', etapas.map((e) => `${e.etapa.codigo} (${e.etapa.nome})`).join(', ')],
             ['Tarefa', 'Obrigatória. Linhas sem tarefa são ignoradas.'],
             ['Responsável', pessoas.map((p) => p.nome).join(', ')],
-            ['Início e Fim', 'Datas dd/mm/aaaa. Marco pode deixar o Fim vazio.'],
-            ['% concluído', '0% a 100%. 100% marca a tarefa como concluída.'],
+            ['Início e Fim planejados', 'Obrigatórios. Datas dd/mm/aaaa. Marco pode deixar o Fim vazio.'],
+            ['Início e Fim reais', 'Preencha quando acontecer. Fim real marca a tarefa como concluída. Real depois do planejado = Atrasada.'],
             ['Marco', 'Sim ou Não'],
             ['Importar', 'Na aba Cronograma, "Importar Excel": acrescentar às tarefas atuais ou substituir todas.'],
           ],
@@ -139,7 +139,7 @@ export function ExcelCronograma({ base, projeto, tarefas, podeEditar }: { base: 
                         <td className="num">
                           {formatarData(t.inicio)} a {formatarData(t.fim)}
                         </td>
-                        <td className="num direita">{t.progresso}%</td>
+                        <td className="num">{t.fimReal ? `concluída ${formatarData(t.fimReal)}` : t.inicioReal ? `iniciada ${formatarData(t.inicioReal)}` : ''}</td>
                       </tr>
                     ))}
                   </tbody>

@@ -7,6 +7,7 @@ import { tipoDocumentoSugerido } from '../../data/geradores';
 import { baixarArquivo, novoId, salvar, useTabela } from '../../data/store';
 import { pode } from '../../domain/permissoes';
 import { previsaoEtapa } from '../../domain/indicadores';
+import { ROTULO_STATUS_TAREFA, statusTarefa, TAG_STATUS_TAREFA } from '../../domain/tarefas';
 import { formatarData, hoje, nomePessoa } from '../../domain/rules';
 import type { Entregavel, Etapa, EtapaProjeto, Projeto, Revisao, SituacaoEntregavel, SituacaoEtapa, Tarefa } from '../../domain/types';
 import { avisar, Modal } from '../../ui/componentes';
@@ -510,33 +511,34 @@ function TarefasDaEtapa({ base, tarefas }: { base: Base; tarefas: Tarefa[] }) {
           <tr>
             <th>Tarefa</th>
             <th>Responsável</th>
-            <th>Início</th>
-            <th>Fim</th>
-            <th className="direita">%</th>
+            <th>Início planejado</th>
+            <th>Fim planejado</th>
+            <th>Fim real</th>
+            <th>Status</th>
           </tr>
         </thead>
         <tbody>
           {lista.map((t) => {
-            const atrasada = t.situacao !== 'concluida' && t.situacao !== 'cancelada' && t.fim < hj;
+            const st = statusTarefa(t, hj);
             return (
               <tr key={t.id}>
                 <td>
                   {t.marco && '◆ '}
                   {t.nome}
-                  {t.situacao === 'cancelada' && <span className="tag"> Cancelada</span>}
                 </td>
                 <td>{nomePessoa(base.pessoas, t.responsavelId)}</td>
                 <td className="num">{formatarData(t.inicio)}</td>
-                <td className="num" style={atrasada ? { color: 'var(--bad-txt)', fontWeight: 600 } : undefined}>
-                  {formatarData(t.fim)}
+                <td className="num">{formatarData(t.fim)}</td>
+                <td className="num">{formatarData(t.fimReal ?? (t.situacao === 'concluida' ? t.concluidaEm : undefined))}</td>
+                <td>
+                  <span className={`tag ${TAG_STATUS_TAREFA[st]}`}>{ROTULO_STATUS_TAREFA[st]}</span>
                 </td>
-                <td className="num direita">{t.progresso}%</td>
               </tr>
             );
           })}
           {!lista.length && (
             <tr>
-              <td colSpan={5} className="vazio">
+              <td colSpan={6} className="vazio">
                 Nenhuma tarefa ligada a esta etapa. No Cronograma, escolha a etapa de cada tarefa.
               </td>
             </tr>
