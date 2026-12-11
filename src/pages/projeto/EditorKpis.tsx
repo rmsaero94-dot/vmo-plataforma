@@ -1,3 +1,4 @@
+import { gerarId } from '../../domain/id';
 import { useState } from 'react';
 import { ArrowDown, ArrowUp, Pencil, Plus, Trash2 } from 'lucide-react';
 import type { Base } from '../../data/useBase';
@@ -33,7 +34,7 @@ export function EditorKpis({ base, kpis, codigoProjeto, inicioPadrao, somenteLei
   const novo = () => {
     const n = kpis.reduce((m, k) => Math.max(m, Number(/-K(\d+)$/.exec(k.codigo)?.[1] ?? k.ordem)), 0) + 1;
     setEditando({
-      id: crypto.randomUUID(), projetoId: '', codigo: codigoProjeto ? `${codigoProjeto}-K${n}` : `K${n}`,
+      id: gerarId(), projetoId: '', codigo: codigoProjeto ? `${codigoProjeto}-K${n}` : `K${n}`,
       nome: '', tipoId: tipos.find((t) => t.nome === 'Y operacional')?.id, unidade: '', sentido: 'maior', agregacao: 'media', ordem: n,
     });
   };

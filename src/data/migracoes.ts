@@ -1,3 +1,4 @@
+import { gerarId } from '../domain/id';
 import type { Transaction } from 'dexie';
 import type { Etapa, Lookup, Parametro, Projeto } from '../domain/types';
 import { MINIMOS, RECOMENDADOS } from './artefatos';
@@ -31,7 +32,7 @@ export async function migrarParaV2(tx: Transaction) {
     const { equipeIds, ...resto } = p;
     const novo: Projeto = {
       ...resto,
-      equipe: p.equipe ?? (equipeIds ?? []).map((pessoaId) => ({ id: crypto.randomUUID(), pessoaId })),
+      equipe: p.equipe ?? (equipeIds ?? []).map((pessoaId) => ({ id: gerarId(), pessoaId })),
     };
     await projetos.put(novo);
     await tx.table('kpis').bulkAdd(kpisDoTexto(novo));

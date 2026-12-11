@@ -1,3 +1,4 @@
+import { gerarId } from '../../domain/id';
 import { Plus, X } from 'lucide-react';
 import type { Base } from '../../data/useBase';
 import type { MembroEquipe } from '../../domain/types';
@@ -50,7 +51,7 @@ export function EditorEquipe({ base, equipe, onChange, somenteLeitura }: { base:
         );
       })}
       <div>
-        <button type="button" className="btn peq" onClick={() => onChange([...equipe, { id: crypto.randomUUID(), pessoaId: undefined, nomeLivre: '' }])}>
+        <button type="button" className="btn peq" onClick={() => onChange([...equipe, { id: gerarId(), pessoaId: undefined, nomeLivre: '' }])}>
           <Plus size={14} /> Adicionar membro
         </button>
       </div>

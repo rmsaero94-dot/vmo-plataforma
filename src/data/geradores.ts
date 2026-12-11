@@ -1,7 +1,8 @@
+import { gerarId } from '../domain/id';
 // Geram registros derivados (sem gravar). Usados na carga inicial, na migração e na criação de projetos.
 import type { Entregavel, Etapa, Kpi, Lookup, Projeto } from '../domain/types';
 
-const id = () => crypto.randomUUID();
+const id = gerarId;
 
 export const TIPOS_KPI: Omit<Lookup, 'id' | 'ordem'>[] = [
   { kind: 'tipoKpi', nome: 'Hard saving', ativo: true, financeiro: true, contaRoi: true },

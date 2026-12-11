@@ -1,3 +1,4 @@
+import { gerarId } from '../domain/id';
 import { useLiveQuery } from 'dexie-react-hooks';
 import type { Table } from 'dexie';
 import { db } from './db';
@@ -7,7 +8,7 @@ import { TABELAS, type Auditoria, type Backup, type Tabela } from '../domain/typ
 export const VERSAO_BACKUP = 2;
 
 export function novoId(): string {
-  return crypto.randomUUID();
+  return gerarId();
 }
 
 function tabela(nome: Tabela): Table<any, string> {
