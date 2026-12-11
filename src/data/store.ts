@@ -1,6 +1,7 @@
 import { gerarId } from '../domain/id';
 import { useLiveQuery } from 'dexie-react-hooks';
 import type { Table } from 'dexie';
+import { semCarimbo } from './carimbo';
 import { db } from './db';
 import { migrarParaV2, migrarParaV3 } from './migracoes';
 import { TABELAS, type Auditoria, type Backup, type Tabela } from '../domain/types';
@@ -112,14 +113,16 @@ export async function importarTudo(backup: Backup, pessoaId: string) {
   // Backup da versão 1 (sem KPIs/entregáveis): importa e completa como na migração.
   const v1 = !backup.dados.kpis;
   const v2 = !backup.dados.atividades;
-  await db.transaction('rw', tabelas, async () => {
+  await semCarimbo(() => db.transaction('rw', [...tabelas, db.sincronias], async () => {
+    // Base trocada inteira: a foto das trocas de pacote deixa de valer.
+    await db.sincronias.clear();
     for (const nome of TABELAS) {
       await tabela(nome).clear();
       const linhas = backup.dados[nome];
       if (Array.isArray(linhas) && linhas.length) await tabela(nome).bulkAdd(linhas);
     }
     await auditar({ pessoaId, tabela: '*', registroId: '*', acao: 'importar', detalhe: `Backup de ${backup.exportadoEm}` });
-  });
+  }));
   if (v1) await db.transaction('rw', db.tables, (tx) => migrarParaV2(tx));
   if (v2) await db.transaction('rw', db.tables, (tx) => migrarParaV3(tx));
 }

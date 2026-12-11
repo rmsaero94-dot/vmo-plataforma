@@ -1,9 +1,7 @@
 import { setorSugerido, unidadeSugerida } from '../domain/classificacao';
-import { gerarId } from '../domain/id';
 // Geram registros derivados (sem gravar). Usados na carga inicial, na migração e na criação de projetos.
 import type { Entregavel, Etapa, Kpi, Lookup, Projeto } from '../domain/types';
 
-const id = gerarId;
 
 export const TIPOS_KPI: Omit<Lookup, 'id' | 'ordem'>[] = [
   { kind: 'tipoKpi', nome: 'Hard saving', ativo: true, financeiro: true, contaRoi: true },
@@ -46,7 +44,8 @@ export function entregaveisMinimos(projeto: Projeto, etapas: Etapa[]): Entregave
     .flatMap((e) =>
       e.artefatos.map(
         (nome, i): Entregavel => ({
-          id: id(), projetoId: projeto.id, etapaId: e.id, nome, tipoDocumentoId: tipoDocumentoSugerido(nome),
+          // Id fixo por projeto/etapa/posição: computadores diferentes geram o mesmo registro (troca de pacotes).
+          id: `en-${projeto.id}-${e.id}-${i + 1}`, projetoId: projeto.id, etapaId: e.id, nome, tipoDocumentoId: tipoDocumentoSugerido(nome),
           obrigatorio: true, situacao: 'pendente', responsavelId: projeto.liderId, ordem: i + 1,
         }),
       ),
@@ -60,7 +59,7 @@ export function kpisDoTexto(projeto: Projeto): Kpi[] {
     const financeiro = /\(R\$\)|economia|saving/i.test(nome);
     const gestao = /aderência a prazo|aderência ao cronograma/i.test(nome);
     return {
-      id: id(),
+      id: `kpi-${projeto.id}-${i + 1}`,
       projetoId: projeto.id,
       codigo: `${projeto.codigo}-K${i + 1}`,
       nome: nome.replace(/\s*\((%|R\$)\)\s*$/, ''),

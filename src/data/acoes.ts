@@ -30,16 +30,19 @@ export async function regenerarEtapas(projeto: Projeto) {
   const porte = projeto.porteId ? await db.portes.get(projeto.porteId) : undefined;
   const datas =
     projeto.inicioPlanejado && projeto.fimPlanejado ? gerarDatasEtapas(projeto.inicioPlanejado, projeto.fimPlanejado, etapas, porte) : {};
+  // Mesmo id para a mesma etapa: a troca de pacotes entre computadores casa os registros.
+  const atuais = await db.etapasProjeto.where('projetoId').equals(projeto.id).toArray();
   const novas: EtapaProjeto[] = etapas.map((e) => ({
-    id: novoId(),
+    id: atuais.find((a) => a.etapaId === e.id)?.id ?? `ep-${projeto.id}-${e.id}`,
     projetoId: projeto.id,
     etapaId: e.id,
     situacao: 'nao_iniciada',
     inicioPlanejado: datas[e.id]?.inicio,
     fimPlanejado: datas[e.id]?.fim,
   }));
-  await db.etapasProjeto.where('projetoId').equals(projeto.id).delete();
-  await db.etapasProjeto.bulkAdd(novas);
+  const ficam = new Set(novas.map((n) => n.id));
+  await db.etapasProjeto.bulkDelete(atuais.filter((a) => !ficam.has(a.id)).map((a) => a.id));
+  await db.etapasProjeto.bulkPut(novas);
 }
 
 /** Entregáveis mínimos do programa; remove os de outro programa que ainda não têm revisão. */

@@ -10,7 +10,7 @@ export interface ItemPacote {
   situacao: SituacaoPacote;
   /** Projeto novo com código já usado aqui por outro projeto: será renumerado. */
   codigoEmUso: boolean;
-  /** Atualizar por padrão (novo ou mais recente). */
+  /** Marcado por padrão: tudo que não é igual. */
   sugerido: boolean;
 }
 
@@ -26,7 +26,8 @@ export function analisarPacote(locais: Pick<Projeto, 'id' | 'codigo' | 'atualiza
       nome: p.nome,
       situacao,
       codigoEmUso: !local && locais.some((l) => l.codigo === p.codigo),
-      sugerido: situacao === 'novo' || situacao === 'mais_recente',
+      // A importação mescla registro a registro: só o que é igual não precisa entrar.
+      sugerido: situacao !== 'igual',
     };
   });
 }

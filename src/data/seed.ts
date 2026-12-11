@@ -3,6 +3,7 @@ import { MINIMOS, RECOMENDADOS } from './artefatos';
 // Valores de HH ficam no padrão do parâmetro; não há salário real na base de testes.
 import carteira from './carteira-2027.json';
 import { db } from './db';
+import { semCarimbo } from './carimbo';
 import { novoId } from './store';
 import { classificar, entregaveisMinimos, kpisDoTexto, lookupsNovos } from './geradores';
 import { SETORES, UNIDADE_LIQUIDOS } from '../domain/classificacao';
@@ -166,6 +167,10 @@ function etapasDoProjeto(p: Projeto): EtapaProjeto[] {
 }
 
 export async function carregarBaseInicial() {
+  return semCarimbo(carregar);
+}
+
+async function carregar() {
   const pessoas = pessoasIniciais();
   const pessoaPorNome = (n?: string) => pessoas.find((p) => p.nome === n?.trim())?.id;
   const gestorId = pessoas.find((p) => p.perfil === 'gestor')!.id;

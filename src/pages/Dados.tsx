@@ -141,12 +141,12 @@ export function Dados() {
 
 const SITUACAO: Record<SituacaoPacote, [string, string]> = {
   novo: ['Novo aqui', 'ok'],
-  mais_recente: ['Mais recente que o daqui', 'ok'],
-  mais_antigo: ['Mais antigo que o daqui', 'alerta'],
+  mais_recente: ['Alterado lá por último', 'ok'],
+  mais_antigo: ['Alterado aqui por último', ''],
   igual: ['Igual ao daqui', ''],
 };
 
-/** Pacote de projetos: o líder envia os seus; o gestor recebe, aprova e devolve. Importar troca só os projetos marcados. */
+/** Pacote de projetos: o líder envia os seus; o gestor recebe, aprova e devolve. Importar mescla só os projetos marcados. */
 function TrocaProjetos() {
   const { usuario } = useSessao();
   const projetos = useTabela<Projeto>('projetos');
@@ -204,8 +204,13 @@ function TrocaProjetos() {
     if (!recebido) return;
     setGravando(true);
     try {
-      await importarPacote(recebido.pacote, [...recebido.escolhidos], usuario.id);
-      avisar(`${recebido.escolhidos.size} projeto(s) atualizado(s).`);
+      const r = await importarPacote(recebido.pacote, [...recebido.escolhidos], usuario.id);
+      const mudou = r.novos + r.atualizados + r.removidos;
+      avisar(
+        mudou
+          ? `${r.projetos.length} projeto(s) combinados: ${r.novos} registro(s) novo(s), ${r.atualizados} atualizado(s), ${r.removidos} excluído(s).`
+          : `${r.projetos.length} projeto(s) conferidos: nada novo no pacote.`,
+      );
       setRecebido(null);
     } finally {
       setGravando(false);
@@ -254,7 +259,7 @@ function TrocaProjetos() {
         </div>
         <div className="card-corpo" style={{ display: 'grid', gap: 12, alignContent: 'start' }}>
           <p style={{ color: 'var(--grey)', margin: 0 }}>
-            Atualiza aqui só os projetos que vierem no pacote e que você marcar. Por padrão, entram os novos e os mais recentes que os daqui.
+            Combina com os daqui os projetos marcados, registro a registro: o que foi alterado por último vale, o que é novo dos dois lados fica e o que foi excluído de um lado sai do outro.
           </p>
           <input ref={arquivo} type="file" accept="application/json,.json" hidden aria-label="Arquivo do pacote" onChange={(e) => ler(e.target.files?.[0])} />
           <div>
@@ -275,12 +280,12 @@ function TrocaProjetos() {
                 Cancelar
               </button>
               <button className="btn prim" disabled={!recebido.escolhidos.size || gravando} onClick={importar}>
-                Atualizar {recebido.escolhidos.size} projeto(s)
+                Combinar {recebido.escolhidos.size} projeto(s)
               </button>
             </>
           }
         >
-          <p style={{ marginTop: 0 }}>Gerado em {new Date(recebido.pacote.exportadoEm).toLocaleString('pt-BR')}. Os projetos marcados serão substituídos pela versão do pacote.</p>
+          <p style={{ marginTop: 0 }}>Gerado em {new Date(recebido.pacote.exportadoEm).toLocaleString('pt-BR')}. Nos projetos marcados, o que é novo de cada lado fica. Se o mesmo item (tarefa, KPI, entregável, hora, custo, ata) mudou nos dois computadores, vale a alteração mais recente.</p>
           <div className="lista-marcar">
             {recebido.itens.map((i) => (
               <label key={i.id}>
@@ -301,9 +306,6 @@ function TrocaProjetos() {
               </label>
             ))}
           </div>
-          {recebido.itens.some((i) => i.situacao === 'mais_antigo' && recebido.escolhidos.has(i.id)) && (
-            <div className="aviso erro" style={{ marginTop: 10 }}>Há projeto marcado mais antigo que o daqui: as mudanças feitas aqui nele serão perdidas.</div>
-          )}
         </Modal>
       )}
     </div>

@@ -21,6 +21,14 @@ import type {
   Tarefa,
 } from '../domain/types';
 import { migrarParaV2, migrarParaV3, migrarParaV5 } from './migracoes';
+import { middlewareCarimbo } from './carimbo';
+
+/** Foto dos registros de um projeto na última troca de pacote (para saber o que foi excluído depois). */
+export interface Sincronia {
+  projetoId: string;
+  ids: string[];
+  excluidos: string[];
+}
 
 // Fase local: tudo fica no IndexedDB do navegador.
 // Fase servidor: a mesma interface de store.ts passa a chamar a API (SQL Server).
@@ -44,6 +52,7 @@ export class VmoDB extends Dexie {
   registros!: Table<Registro, string>;
   parametros!: Table<Parametro, string>;
   auditoria!: Table<Auditoria, string>;
+  sincronias!: Table<Sincronia, string>;
 
   constructor() {
     super('vmo-plataforma');
@@ -81,6 +90,9 @@ export class VmoDB extends Dexie {
     this.version(4).stores({ registros: 'id, projetoId, data' });
     // v5 (incremento 6): setor e diretoria.
     this.version(5).stores({}).upgrade((tx) => migrarParaV5(tx));
+    // v6 (incremento 7): foto da última troca de pacote por projeto.
+    this.version(6).stores({ sincronias: 'projetoId' });
+    this.use(middlewareCarimbo);
   }
 }
 

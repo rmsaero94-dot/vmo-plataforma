@@ -16,7 +16,7 @@ test('compara pacote com a base local', () => {
   ]);
   assert.deepEqual(r.map((i) => [i.situacao, i.sugerido, i.codigoEmUso]), [
     ['mais_recente', true, false],
-    ['mais_antigo', false, false],
+    ['mais_antigo', true, false],
     ['igual', false, false],
     ['novo', true, true],
   ]);
