@@ -91,3 +91,16 @@ export function iniciais(nome?: string) {
   const p = nome.trim().split(/\s+/);
   return ((p[0]?.[0] ?? '') + (p.length > 1 ? p[p.length - 1][0] : '')).toUpperCase();
 }
+
+/** Percentual com barrinha (avanço físico). */
+export function BarraAvanco({ valor }: { valor: number }) {
+  const v = Math.max(0, Math.min(1, valor));
+  return (
+    <span className="barra-avanco" title={`${Math.round(v * 100)}% concluído`}>
+      <span className="progresso">
+        <span style={{ width: `${v * 100}%` }} />
+      </span>
+      <span className="num">{Math.round(v * 100)}%</span>
+    </span>
+  );
+}

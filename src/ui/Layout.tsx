@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router';
-import { BarChart3, CheckSquare, Gauge, Database, FileText, FolderKanban, Home, Menu, Monitor, Moon, SlidersHorizontal, Sun, X } from 'lucide-react';
+import { BarChart3, PanelLeftClose, PanelLeftOpen, CheckSquare, Gauge, Database, FileText, FolderKanban, Home, Menu, Monitor, Moon, SlidersHorizontal, Sun, X } from 'lucide-react';
 import vmo from '../assets/brand/vmo.png';
 import { useSessao } from '../session/sessao';
 import { useTema, type PreferenciaTema } from '../session/tema';
@@ -27,6 +27,12 @@ export function Layout() {
   const pend = usePendencias(base, ind, usuario);
   const local = useLocation();
   const [menuAberto, setMenuAberto] = useState(false);
+  // No computador o menu lateral pode ficar recolhido (só ícones); a escolha fica salva.
+  const [recolhido, setRecolhido] = useState(() => localStorage.getItem('vmo.menuRecolhido') === '1');
+  const alternarRecolhido = () => {
+    localStorage.setItem('vmo.menuRecolhido', recolhido ? '0' : '1');
+    setRecolhido(!recolhido);
+  };
   const aguardando =
     (base?.projetos.filter((p) => p.aprovacao === 'pendente').length ?? 0) +
     (base?.etapasProjeto.filter((e) => e.situacao === 'aguardando_aprovacao').length ?? 0);
@@ -37,58 +43,61 @@ export function Layout() {
   }, [local.pathname]);
 
   return (
-    <div className={`shell ${menuAberto ? 'menu-aberto' : ''}`}>
+    <div className={`shell ${menuAberto ? 'menu-aberto' : ''} ${recolhido ? 'recolhido' : ''}`}>
       <div className="fundo-menu" onClick={() => setMenuAberto(false)} />
       <aside className="side">
         <div className="marca">
           <img src={vmo} alt="VMO" />
         </div>
         <nav className="nav">
-          <NavLink to="/" end>
-            <Home {...ic} /> Minha mesa
+          <NavLink to="/" end title="Minha mesa">
+            <Home {...ic} /> <span className="txt-nav">Minha mesa</span>
           </NavLink>
-          <NavLink to="/dashboard">
-            <BarChart3 {...ic} /> Dashboard
+          <NavLink to="/dashboard" title="Dashboard">
+            <BarChart3 {...ic} /> <span className="txt-nav">Dashboard</span>
           </NavLink>
-          <NavLink to="/portfolio">
-            <FolderKanban {...ic} /> Portfólio
+          <NavLink to="/portfolio" title="Portfólio">
+            <FolderKanban {...ic} /> <span className="txt-nav">Portfólio</span>
           </NavLink>
-          <NavLink to="/relatorios">
-            <FileText {...ic} /> Relatórios
+          <NavLink to="/relatorios" title="Relatórios">
+            <FileText {...ic} /> <span className="txt-nav">Relatórios</span>
           </NavLink>
           <div className="nav-titulo">Programas</div>
           {base?.programas.filter((p) => p.ativo).map((p) => (
-            <NavLink key={p.id} to={`/programa/${p.id}`}>
-              <span className="ponto" style={{ background: p.cor }} /> {p.nome}
+            <NavLink key={p.id} to={`/programa/${p.id}`} title={p.nome}>
+              <span className="ponto" style={{ background: p.cor }} /> <span className="txt-nav">{p.nome}</span>
             </NavLink>
           ))}
           {pode.aprovar(usuario) && (
             <>
               <div className="nav-titulo">Gestão</div>
-              <NavLink to="/aprovacoes">
-                <CheckSquare {...ic} /> Aprovações
+              <NavLink to="/aprovacoes" title="Aprovações">
+                <CheckSquare {...ic} /> <span className="txt-nav">Aprovações</span>
                 {aguardando > 0 && <span className="badge">{aguardando}</span>}
               </NavLink>
-              <NavLink to="/capacidade">
-                <Gauge {...ic} /> Capacidade e custos
+              <NavLink to="/capacidade" title="Capacidade e custos">
+                <Gauge {...ic} /> <span className="txt-nav">Capacidade e custos</span>
               </NavLink>
-              <NavLink to="/cadastros">
-                <SlidersHorizontal {...ic} /> Cadastros
+              <NavLink to="/cadastros" title="Cadastros">
+                <SlidersHorizontal {...ic} /> <span className="txt-nav">Cadastros</span>
               </NavLink>
-              <NavLink to="/dados">
-                <Database {...ic} /> Dados
+              <NavLink to="/dados" title="Dados">
+                <Database {...ic} /> <span className="txt-nav">Dados</span>
               </NavLink>
             </>
           )}
         </nav>
         <div className="rodape">
-          <span className="ponto-vivo" /> Modo local
+          <span className="ponto-vivo" /> <span className="txt-nav">Modo local</span>
         </div>
       </aside>
       <div className="main">
         <header className="topo">
           <button className="btn so-icone menu-btn" aria-label={menuAberto ? 'Fechar menu' : 'Abrir menu'} onClick={() => setMenuAberto(!menuAberto)}>
             {menuAberto ? <X size={18} /> : <Menu size={18} />}
+          </button>
+          <button className="btn so-icone recolher-btn" aria-label={recolhido ? 'Expandir menu lateral' : 'Recolher menu lateral'} title={recolhido ? 'Expandir menu' : 'Recolher menu'} onClick={alternarRecolhido}>
+            {recolhido ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
           </button>
           <div className="direita">
             <div className="segmentado" role="radiogroup" aria-label="Tema">

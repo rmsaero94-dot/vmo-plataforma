@@ -2,6 +2,8 @@ import { Fragment, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Search } from 'lucide-react';
 import type { Base } from '../../data/useBase';
+import { useIndicadores } from '../../data/useIndicadores';
+import { BarraAvanco } from '../../ui/componentes';
 import type { Projeto, StatusCategoria } from '../../domain/types';
 import { formatarData, nomePessoa } from '../../domain/rules';
 import { Farol, TagPrograma } from '../../ui/componentes';
@@ -25,6 +27,7 @@ interface Props {
 
 export function ListaProjetos({ base, programaId, agrupar = true }: Props) {
   const navigate = useNavigate();
+  const ind = useIndicadores(base);
   const [filtro, setFiltro] = useState<Filtro>('ativo');
   const [busca, setBusca] = useState('');
   const [liderId, setLiderId] = useState('');
@@ -61,10 +64,11 @@ export function ListaProjetos({ base, programaId, agrupar = true }: Props) {
         <td>{nomePessoa(base.pessoas, p.liderId)}</td>
         <td>{nomePessoa(base.pessoas, p.sponsorId)}</td>
         <td>{porte?.codigo}</td>
-        <td>{etapaAtual ? `${etapaAtual.codigo} · ${etapaAtual.nome}` : ''}</td>
+        <td title={etapaAtual?.nome}>{etapaAtual?.codigo ?? ''}</td>
         <td className="num">{formatarData(p.inicioPlanejado)}</td>
         <td className="num">{formatarData(p.fimPlanejado)}</td>
         <td>{status?.nome}</td>
+        <td style={{ minWidth: 110 }}>{ind && ind.resumo(p).tarefasTotal ? <BarraAvanco valor={ind.resumo(p).avancoReal} /> : <span className="fraco">—</span>}</td>
         <td>
           <Farol valor={base.farol(p)} />
         </td>
@@ -133,7 +137,7 @@ export function ListaProjetos({ base, programaId, agrupar = true }: Props) {
         <Gantt linhas={linhasGantt} onAbrir={(id) => !id.startsWith('g-') && navigate(`/projeto/${id}`)} />
       ) : (
         <div className="card tabela-wrap">
-          <table className="tabela">
+          <table className="tabela compacta">
             <thead>
               <tr>
                 <th>Código</th>
@@ -145,6 +149,7 @@ export function ListaProjetos({ base, programaId, agrupar = true }: Props) {
                 <th>Início</th>
                 <th>Fim</th>
                 <th>Status</th>
+                <th>% concluído</th>
                 <th>Farol</th>
               </tr>
             </thead>
@@ -154,7 +159,7 @@ export function ListaProjetos({ base, programaId, agrupar = true }: Props) {
                   <Fragment key={g.id || 'sem'}>
                     {agrupar && (
                       <tr className="grupo">
-                        <td colSpan={10}>
+                        <td colSpan={11}>
                           <TagPrograma programa={base.programa(g.id)} /> <span style={{ marginLeft: 6, color: 'var(--grey)', fontWeight: 400 }}>{g.itens.length}</span>
                         </td>
                       </tr>
@@ -170,7 +175,7 @@ export function ListaProjetos({ base, programaId, agrupar = true }: Props) {
               )}
               {total === 0 && (
                 <tr>
-                  <td colSpan={10} className="vazio">
+                  <td colSpan={11} className="vazio">
                     Nenhum projeto neste filtro.
                   </td>
                 </tr>

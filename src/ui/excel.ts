@@ -6,8 +6,10 @@ export interface ColunaExcel {
   titulo: string;
   tipo?: TipoColuna;
   largura?: number;
-  /** Só no Excel (fica fora da tela e do PDF para caber na página). */
-  soExcel?: boolean;
+  /** Fora do padrão: aparece só se a pessoa escolher a coluna. */
+  opcional?: boolean;
+  /** Na tela e no PDF, percentual com barrinha. */
+  barra?: boolean;
 }
 export type ValorExcel = string | number | undefined;
 export interface AbaExcel {

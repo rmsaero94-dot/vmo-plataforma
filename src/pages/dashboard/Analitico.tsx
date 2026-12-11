@@ -4,7 +4,7 @@ import type { Base } from '../../data/useBase';
 import type { Indicadores } from '../../data/useIndicadores';
 import { formatarData, nomePessoa } from '../../domain/rules';
 import type { Projeto } from '../../domain/types';
-import { Farol, TagPrograma } from '../../ui/componentes';
+import { Farol } from '../../ui/componentes';
 import { moedaCurta, pct } from '../../ui/KpiCard';
 
 type Coluna = 'codigo' | 'fim' | 'real' | 'desvio' | 'beneficio' | 'horas';
@@ -41,14 +41,14 @@ export function Analitico({ base, ind, projetos }: { base: Base; ind: Indicadore
 
   return (
     <div className="card tabela-wrap">
-      <table className="tabela">
+      <table className="tabela compacta">
         <thead>
           <tr>
             {th('codigo', 'Código')}
             <th>Projeto</th>
             <th>Líder</th>
             <th>Etapa</th>
-            {th('fim', 'Fim planejado')}
+            {th('fim', 'Fim')}
             {th('real', 'Avanço real', true)}
             <th className="direita">Previsto</th>
             {th('desvio', 'Desvio', true)}
@@ -66,10 +66,8 @@ export function Analitico({ base, ind, projetos }: { base: Base; ind: Indicadore
             const desvio = r.avancoPrevisto - r.avancoReal;
             return (
               <tr key={p.id} className="clicavel" onClick={() => navigate(`/projeto/${p.id}`)}>
-                <td style={{ whiteSpace: 'nowrap' }}>
-                  <TagPrograma programa={base.programa(p.programaId)} /> <span className="codigo">{p.codigo}</span>
-                </td>
-                <td className="quebra" style={{ minWidth: 220 }}>
+                <td className="codigo">{p.codigo}</td>
+                <td className="quebra">
                   {p.nome}
                 </td>
                 <td>{nomePessoa(base.pessoas, p.liderId)}</td>

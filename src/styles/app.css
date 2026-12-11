@@ -427,3 +427,52 @@ input[type='checkbox'] { accent-color: var(--verde); width: 16px; height: 16px; 
   .filtros .segmentado { max-width: 100%; overflow-x: auto; }
   .topo .usuario select { max-width: 130px; }
 }
+.relatorio-graficos { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 18px; }
+.relatorio-grafico.largo { grid-column: 1 / -1; }
+.relatorio-grafico .card-corpo { padding-top: 6px; }
+.seletor-colunas { position: relative; margin-left: auto; }
+.seletor-painel { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; width: 260px; max-height: 360px; overflow: auto; padding: 10px 14px; display: grid; gap: 6px; box-shadow: 0 12px 32px rgba(0,0,0,.14); }
+.seletor-painel label { display: flex; gap: 8px; align-items: center; cursor: pointer; font-size: 13px; }
+.seletor-painel input { width: auto; }
+.seletor-acoes { display: flex; justify-content: space-between; border-top: 1px solid var(--line); padding-top: 8px; margin-top: 4px; }
+@media (max-width: 760px) { .relatorio-graficos { grid-template-columns: 1fr; } }
+@media print {
+  .relatorio-graficos { grid-template-columns: 1fr 1fr; }
+  .relatorio-grafico { break-inside: avoid; }
+}
+.barra-avanco { display: inline-flex; align-items: center; gap: 8px; width: 100%; justify-content: flex-end; }
+.barra-avanco .progresso { flex: 1; max-width: 90px; }
+.barra-avanco .num { min-width: 36px; text-align: right; font-size: 13px; }
+
+/* Menu lateral recolhido (computador): só ícones */
+.topo .recolher-btn { display: inline-flex; }
+.shell { transition: grid-template-columns 0.2s ease; }
+.shell.recolhido { grid-template-columns: 68px 1fr; }
+.shell.recolhido .side { padding: 22px 10px 16px; overflow-x: hidden; }
+.shell.recolhido .side .marca img { width: 44px; }
+.shell.recolhido .side .marca { justify-content: center; padding: 0; }
+.shell.recolhido .nav .txt-nav, .shell.recolhido .nav-titulo, .shell.recolhido .side .rodape .txt-nav { display: none; }
+.shell.recolhido .nav a { justify-content: center; padding: 10px 0; }
+.shell.recolhido .nav a.active::before { left: -10px; }
+.shell.recolhido .nav .badge { position: absolute; top: 2px; right: 2px; padding: 0 5px; font-size: 10px; }
+.shell.recolhido .nav-titulo + a, .shell.recolhido .nav-titulo { margin-top: 0; }
+.shell.recolhido .nav .ponto { margin: 0; }
+.shell.recolhido .side .rodape { justify-content: center; padding: 12px 0 0; }
+
+/* Tabela analítica: cabe na tela sem rolagem lateral */
+.tabela.compacta { font-size: 12.5px; }
+.tabela.compacta th { white-space: normal; padding: 8px 6px; font-size: 10px; letter-spacing: 0.04em; vertical-align: bottom; }
+.tabela.compacta td { padding: 8px 5px; }
+.tabela.compacta th { padding: 8px 5px; }
+.tabela.compacta td.quebra { min-width: 130px; }
+.tabela.compacta td.num { white-space: nowrap; }
+.card .tabela.compacta th:first-child, .card .tabela.compacta td:first-child { padding-left: 12px; }
+.card .tabela.compacta th:last-child, .card .tabela.compacta td:last-child { padding-right: 12px; }
+@media (max-width: 1024px) {
+  .topo .recolher-btn { display: none; }
+  .shell.recolhido { grid-template-columns: 1fr; }
+  .shell.recolhido .nav .txt-nav, .shell.recolhido .nav-titulo, .shell.recolhido .side .rodape .txt-nav { display: revert; }
+  .shell.recolhido .nav a { justify-content: flex-start; padding: 9px 12px; }
+  .shell.recolhido .side { padding: 22px 14px 16px; }
+  .shell.recolhido .side .marca img { width: 112px; }
+}

@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { FileSpreadsheet, Printer } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Columns3, FileSpreadsheet, Printer } from 'lucide-react';
 import { useBase } from '../../data/useBase';
 import { useIndicadores } from '../../data/useIndicadores';
 import { useTabela } from '../../data/store';
@@ -7,11 +7,14 @@ import { useSessao } from '../../session/sessao';
 import { pode } from '../../domain/permissoes';
 import { formatarData, formatarMoeda, hoje } from '../../domain/rules';
 import type { Projeto, Registro } from '../../domain/types';
-import { avisar, Carregando } from '../../ui/componentes';
+import { avisar, BarraAvanco, Carregando } from '../../ui/componentes';
 import { pct } from '../../ui/KpiCard';
 import { baixarExcel, type AbaExcel, type TipoColuna } from '../../ui/excel';
 import { anoCarteira } from '../dashboard/Carteira';
-import { relatorioBeneficios, relatorioCarteira, relatorioPerformance, relatorioProjeto, type Relatorio, type TipoRelatorio } from './montar';
+import { relatorioBeneficios, relatorioCarteira, relatorioPerformance, relatorioProjeto, type Relatorio, type Tabela, type TipoRelatorio } from './montar';
+import { Grafico } from '../../ui/Grafico';
+
+const CHAVE_COLUNAS = 'vmo.relatorios.colunas';
 
 const TIPOS: [TipoRelatorio, string][] = [
   ['portfolio', 'Portfólio'],
@@ -40,6 +43,26 @@ export function Relatorios() {
   const [programaId, setProgramaId] = useState('');
   const [projetoId, setProjetoId] = useState('');
   const [anoEscolhido, setAno] = useState('');
+  const [escolhas, setEscolhas] = useState<Record<string, string[]>>(() => {
+    try {
+      return JSON.parse(localStorage.getItem(CHAVE_COLUNAS) ?? '{}');
+    } catch {
+      return {};
+    }
+  });
+  const mudarColunas = (chave: string, titulos?: string[]) => {
+    const novo = { ...escolhas };
+    if (titulos) novo[chave] = titulos;
+    else delete novo[chave];
+    setEscolhas(novo);
+    localStorage.setItem(CHAVE_COLUNAS, JSON.stringify(novo));
+  };
+  /** Colunas visíveis: a escolha salva da pessoa ou as padrão (não opcionais). */
+  const recortar = (t: Tabela): Tabela => {
+    const salvas = escolhas[`${tipo}:${t.nome}`];
+    const idx = t.colunas.map((c, i) => ((salvas ? salvas.includes(c.titulo) : !c.opcional) ? i : -1)).filter((i) => i >= 0);
+    return { ...t, colunas: idx.map((i) => t.colunas[i]), linhas: t.linhas.map((l) => idx.map((i) => l[i])) };
+  };
 
   const aprovados = useMemo(
     () => {
@@ -82,13 +105,14 @@ export function Relatorios() {
       linhas: [...rel.destaques, ['Gerado em', `${formatarData(hoje())} por ${usuario.nome}`]],
     };
     try {
-      await baixarExcel(`${rel.titulo.replace(/[^\p{L}\p{N} -]/gu, '').trim()} ${hoje()}`, [resumo, ...rel.tabelas]);
+      await baixarExcel(`${rel.titulo.replace(/[^\p{L}\p{N} -]/gu, '').trim()} ${hoje()}`, [resumo, ...rel.tabelas.map(recortar)]);
     } catch (e) {
       avisar(`Não foi possível gerar o Excel: ${(e as Error).message}`);
     }
   };
 
   const anos = [...new Set([anoPadrao, ...base.etapasProjeto.map((e) => e.fimPlanejado?.slice(0, 4)).filter(Boolean) as string[]])].sort();
+  const numerica = (t?: TipoColuna) => !!t && t !== 'texto' && t !== 'data';
 
   return (
     <>
@@ -161,46 +185,115 @@ export function Relatorios() {
               </div>
             ))}
           </div>
-          {rel.tabelas.map((tab) => ({ ...tab, idx: tab.colunas.map((c, i) => (c.soExcel ? -1 : i)).filter((i) => i >= 0) })).map((t) => (
-            <section key={t.nome} className="card relatorio-secao">
-              <div className="card-topo">
-                <h2>{t.titulo}</h2>
-              </div>
-              <div className="tabela-wrap">
-                <table className="tabela">
-                  <thead>
-                    <tr>
-                      {t.idx.map((i) => t.colunas[i]).map((c) => (
-                        <th key={c.titulo} className={c.tipo && c.tipo !== 'texto' && c.tipo !== 'data' ? 'direita' : ''}>
-                          {c.titulo}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {t.linhas.map((l, i) => (
-                      <tr key={i}>
-                        {t.idx.map((j) => [t.colunas[j], j] as const).map(([c, j]) => (
-                          <td key={j} className={c.tipo && c.tipo !== 'texto' && c.tipo !== 'data' ? 'num direita' : (c.largura ?? 0) >= 30 ? 'quebra' : c.tipo === 'data' ? 'num' : ''}>
-                            {formatar(l[j], c.tipo)}
-                          </td>
+          <div className="relatorio-graficos">
+            {rel.graficos.map((g) => (
+              <section key={g.titulo} className={`card relatorio-grafico ${g.largo ? 'largo' : ''}`}>
+                <div className="card-topo">
+                  <h2>{g.titulo}</h2>
+                </div>
+                <div className="card-corpo">{g.vazio ? <div className="vazio">{g.vazio}</div> : <Grafico opcao={g.opcao} altura={g.largo ? 260 : 240} />}</div>
+              </section>
+            ))}
+          </div>
+          {rel.tabelas.map((completa) => {
+            const t = recortar(completa);
+            const chave = `${tipo}:${completa.nome}`;
+            return (
+              <section key={completa.nome} className="card relatorio-secao">
+                <div className="card-topo">
+                  <h2>{t.titulo}</h2>
+                  {completa.colunas.some((c) => c.opcional) && (
+                    <SeletorColunas
+                      colunas={completa.colunas.map((c) => c.titulo)}
+                      visiveis={t.colunas.map((c) => c.titulo)}
+                      personalizado={!!escolhas[chave]}
+                      onMudar={(titulos) => mudarColunas(chave, titulos)}
+                    />
+                  )}
+                </div>
+                <div className="tabela-wrap">
+                  <table className="tabela">
+                    <thead>
+                      <tr>
+                        {t.colunas.map((c) => (
+                          <th key={c.titulo} className={numerica(c.tipo) ? 'direita' : ''}>
+                            {c.titulo}
+                          </th>
                         ))}
                       </tr>
-                    ))}
-                    {!t.linhas.length && (
-                      <tr>
-                        <td colSpan={t.idx.length} className="vazio">
-                          {t.vazio ?? 'Sem dados.'}
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </section>
-          ))}
+                    </thead>
+                    <tbody>
+                      {t.linhas.map((l, i) => (
+                        <tr key={i}>
+                          {t.colunas.map((c, j) => (
+                            <td key={c.titulo} className={numerica(c.tipo) ? 'num direita' : (c.largura ?? 0) >= 30 ? 'quebra' : c.tipo === 'data' ? 'num' : ''}>
+                              {c.barra && typeof l[j] === 'number' ? <BarraAvanco valor={l[j] as number} /> : formatar(l[j], c.tipo)}
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                      {!t.linhas.length && (
+                        <tr>
+                          <td colSpan={t.colunas.length || 1} className="vazio">
+                            {t.vazio ?? 'Sem dados.'}
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            );
+          })}
         </article>
       )}
     </>
+  );
+}
+
+/** Escolha das colunas da tabela (vale para tela, PDF e Excel; fica salva no navegador). */
+function SeletorColunas({ colunas, visiveis, personalizado, onMudar }: { colunas: string[]; visiveis: string[]; personalizado: boolean; onMudar: (titulos?: string[]) => void }) {
+  const [aberto, setAberto] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!aberto) return;
+    const fora = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setAberto(false);
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setAberto(false);
+    document.addEventListener('mousedown', fora);
+    document.addEventListener('keydown', esc);
+    return () => {
+      document.removeEventListener('mousedown', fora);
+      document.removeEventListener('keydown', esc);
+    };
+  }, [aberto]);
+  const alternar = (c: string) => {
+    const novo = visiveis.includes(c) ? visiveis.filter((x) => x !== c) : colunas.filter((x) => x === c || visiveis.includes(x));
+    if (novo.length) onMudar(novo);
+  };
+  return (
+    <div className="seletor-colunas nao-imprimir" ref={ref}>
+      <button className="btn peq" aria-expanded={aberto} onClick={() => setAberto(!aberto)}>
+        <Columns3 size={14} /> Colunas ({visiveis.length}/{colunas.length})
+      </button>
+      {aberto && (
+        <div className="seletor-painel card" role="dialog" aria-label="Escolher colunas">
+          {colunas.map((c) => (
+            <label key={c}>
+              <input type="checkbox" checked={visiveis.includes(c)} onChange={() => alternar(c)} /> {c}
+            </label>
+          ))}
+          <div className="seletor-acoes">
+            <button className="btn-link" onClick={() => onMudar(colunas)}>
+              Todas
+            </button>
+            {personalizado && (
+              <button className="btn-link" onClick={() => onMudar(undefined)}>
+                Voltar ao padrão
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
