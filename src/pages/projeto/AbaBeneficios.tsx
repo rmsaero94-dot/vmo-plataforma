@@ -4,7 +4,7 @@ import type { EChartsOption } from 'echarts';
 import type { Base } from '../../data/useBase';
 import { useSessao } from '../../session/sessao';
 import { excluir, salvar, useTabela } from '../../data/store';
-import { desempenhoKpi, inicioMedicaoPadrao, mesesMedicao } from '../../domain/indicadores';
+import { desempenhoKpi, faixaKpi, inicioMedicaoPadrao, mesesMedicao, ROTULO_FAIXA } from '../../domain/indicadores';
 import { formatarData } from '../../domain/rules';
 import type { Kpi, Medicao, Projeto } from '../../domain/types';
 import { CORES, eixos, Grafico } from '../../ui/Grafico';
@@ -60,10 +60,18 @@ function CartaoKpi({ base, kpi, medicoes, inicio, podeEditar }: { base: Base; kp
     let acum = 0;
     const valores = meses.map((m) => medicoes.find((x) => x.mes === m)?.valor ?? null);
     const acumulado = valores.map((v) => (v === null ? null : (acum += v)));
-    const series: EChartsOption['series'] = [{ type: 'bar', name: 'Mensal', data: valores, itemStyle: { color: CORES.verde, borderRadius: [4, 4, 0, 0] }, barMaxWidth: 26 }];
+    // Cada mês colorido pela faixa: na soma compara com 1/12 dos limites; nos demais, com os próprios limites.
+    const corFaixa = { superou: CORES.verde, meta: CORES.ok, minimo: CORES.warn, abaixo: CORES.bad };
+    const dados = valores.map((v) => {
+      const f = v === null ? undefined : faixaKpi(v, kpi, kpi.agregacao === 'soma' ? 1 / 12 : 1);
+      return { value: v, itemStyle: { color: f ? corFaixa[f] : CORES.verde, borderRadius: [4, 4, 0, 0] } };
+    });
+    const series: EChartsOption['series'] = [{ type: 'bar', name: 'Mensal', data: dados, barMaxWidth: 26 }];
     if (kpi.agregacao === 'soma') series.push({ type: 'line', name: 'Acumulado', data: acumulado, smooth: true, symbolSize: 6, itemStyle: { color: CORES.limaEsc }, connectNulls: true });
     const marcas = [
+      kpi.agregacao !== 'soma' && kpi.minimo !== undefined && { yAxis: kpi.minimo, name: 'Mínimo', lineStyle: { color: CORES.warn } },
       kpi.meta !== undefined && { yAxis: kpi.meta, name: 'Meta', lineStyle: { color: CORES.ok } },
+      kpi.agregacao !== 'soma' && kpi.superacao !== undefined && { yAxis: kpi.superacao, name: 'Superação', lineStyle: { color: CORES.verde } },
       kpi.linhaBase !== undefined && kpi.agregacao !== 'soma' && { yAxis: kpi.linhaBase, name: 'Linha de base', lineStyle: { color: CORES.cinza } },
     ].filter(Boolean) as object[];
     if (marcas.length) (series[0] as { markLine?: object }).markLine = { symbol: 'none', label: { formatter: '{b}', color: tinta }, data: marcas, lineStyle: { type: 'dashed' } };
@@ -77,7 +85,7 @@ function CartaoKpi({ base, kpi, medicoes, inicio, podeEditar }: { base: Base; kp
     };
   }, [meses.join(), medicoes, kpi]);
 
-  const estado = desemp.atingimento === undefined ? '' : desemp.atingimento >= 1 ? 'ok' : desemp.atingimento >= 0.7 ? 'alerta' : 'erro';
+  const estado = !desemp.faixa ? '' : { superou: 'ok', meta: 'ok', minimo: 'alerta', abaixo: 'erro' }[desemp.faixa];
 
   return (
     <div className="card">
@@ -89,13 +97,13 @@ function CartaoKpi({ base, kpi, medicoes, inicio, podeEditar }: { base: Base; kp
           {kpi.sentido === 'maior' ? <ArrowUp size={12} /> : <ArrowDown size={12} />} {kpi.sentido === 'maior' ? 'Maior melhor' : 'Menor melhor'}
         </span>
         <span className={`tag ${estado}`} style={{ marginLeft: 'auto' }}>
-          Atingimento {pct(desemp.atingimento)}
+          {desemp.faixa ? `${ROTULO_FAIXA[desemp.faixa]} · ` : ''}Atingimento {pct(desemp.atingimento)}
         </span>
       </div>
       <div className="card-corpo" style={{ display: 'grid', gap: 16 }}>
         <div className="grade c5">
           <Dado rotulo="Linha de base" valor={formatarValor(kpi.linhaBase, kpi.unidade)} />
-          <Dado rotulo="Meta" valor={formatarValor(kpi.meta, kpi.unidade)} />
+          <Dado rotulo="Mínimo · meta · superação" valor={[kpi.minimo, kpi.meta, kpi.superacao].map((v) => formatarValor(v, kpi.unidade)).join(' · ')} />
           <Dado rotulo={`Realizado (${AGREGACAO[kpi.agregacao].toLowerCase()})`} valor={formatarValor(desemp.realizado, kpi.unidade)} />
           <Dado rotulo="Meses medidos" valor={`${desemp.meses} de 12`} />
           <Dado rotulo="Como é medido" valor={kpi.formaMedicao || '—'} />

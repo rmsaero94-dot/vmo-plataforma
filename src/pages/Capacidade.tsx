@@ -39,11 +39,7 @@ export function Capacidade() {
     <>
       <div className="cabecalho">
         <div>
-          <div className="sobre">
-            <Lock size={11} /> Visão exclusiva do gestor
-          </div>
           <h1>Capacidade e custos da área</h1>
-          <div className="sub">Carga da equipe, outras atividades e custo da área (base do ROI)</div>
         </div>
         <div className="acoes">
           <select

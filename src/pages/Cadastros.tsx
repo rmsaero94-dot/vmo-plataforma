@@ -39,7 +39,6 @@ export function Cadastros() {
       <div className="cabecalho">
         <div>
           <h1>Cadastros</h1>
-          <div className="sub">Listas e regras usadas em toda a plataforma</div>
         </div>
       </div>
       <Abas abas={ABAS} ativa={aba} onChange={setAba} />

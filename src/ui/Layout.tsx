@@ -1,10 +1,13 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router';
-import { BarChart3, CheckSquare, Gauge, Database, FolderKanban, Home, Menu, Monitor, Moon, SlidersHorizontal, Sun, X } from 'lucide-react';
+import { BarChart3, CheckSquare, Gauge, Database, FileText, FolderKanban, Home, Menu, Monitor, Moon, SlidersHorizontal, Sun, X } from 'lucide-react';
 import vmo from '../assets/brand/vmo.png';
 import { useSessao } from '../session/sessao';
 import { useTema, type PreferenciaTema } from '../session/tema';
 import { useBase } from '../data/useBase';
+import { useIndicadores } from '../data/useIndicadores';
+import { usePendencias } from '../data/usePendencias';
+import { Sino } from './Sino';
 import { pode } from '../domain/permissoes';
 import { iniciais, Toaster } from './componentes';
 
@@ -20,6 +23,8 @@ export function Layout() {
   const { usuario, pessoas, trocarUsuario } = useSessao();
   const { preferencia, mudar } = useTema();
   const base = useBase();
+  const ind = useIndicadores(base);
+  const pend = usePendencias(base, ind, usuario);
   const local = useLocation();
   const [menuAberto, setMenuAberto] = useState(false);
   const aguardando =
@@ -47,6 +52,9 @@ export function Layout() {
           </NavLink>
           <NavLink to="/portfolio">
             <FolderKanban {...ic} /> Portfólio
+          </NavLink>
+          <NavLink to="/relatorios">
+            <FileText {...ic} /> Relatórios
           </NavLink>
           <div className="nav-titulo">Programas</div>
           {base?.programas.filter((p) => p.ativo).map((p) => (
@@ -90,6 +98,7 @@ export function Layout() {
                 </button>
               ))}
             </div>
+            <Sino itens={pend} />
             <div className="usuario">
               <span className="avatar">{iniciais(usuario?.nome)}</span>
               <select aria-label="Usuário" value={usuario?.id ?? ''} onChange={(e) => trocarUsuario(e.target.value)}>

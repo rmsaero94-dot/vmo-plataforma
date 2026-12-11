@@ -18,7 +18,7 @@ const NOME_FAROL: Record<TFarol, string> = { verde: 'No prazo', amarelo: 'Atenç
 const FAROIS: TFarol[] = ['verde', 'amarelo', 'vermelho', 'cinza'];
 
 /** Ano com mais gates planejados: a carteira em foco (em dez/2026 já é 2027). */
-function anoCarteira(eps: { fimPlanejado?: string }[]): string {
+export function anoCarteira(eps: { fimPlanejado?: string }[]): string {
   const n = new Map<string, number>();
   eps.forEach((e) => e.fimPlanejado && n.set(e.fimPlanejado.slice(0, 4), (n.get(e.fimPlanejado.slice(0, 4)) ?? 0) + 1));
   return [...n.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? hoje().slice(0, 4);

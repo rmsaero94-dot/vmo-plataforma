@@ -41,7 +41,6 @@ export function Dados() {
       <div className="cabecalho">
         <div>
           <h1>Dados</h1>
-          <div className="sub">Cópia de segurança da base local</div>
         </div>
       </div>
       <div className="aviso">

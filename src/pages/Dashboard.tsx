@@ -34,9 +34,7 @@ export function Dashboard() {
     <>
       <div className="cabecalho">
         <div>
-          <div className="sobre">Excelência de Negócios · VMO</div>
           <h1>Dashboard</h1>
-          <div className="sub">Visão consolidada dos programas Vetor, Fluxo e Lastro</div>
         </div>
         <div className="acoes">
           <div className="segmentado">

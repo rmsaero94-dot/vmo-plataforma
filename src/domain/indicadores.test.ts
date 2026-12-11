@@ -89,3 +89,23 @@ test('resumo do projeto separa benefício financeiro e hard saving', () => {
   assert.equal(r.hardSaving, 40);
   assert.equal(r.entregaveisProntos, 1);
 });
+
+test('faixas mínimo, meta e superação respeitam o sentido', () => {
+  // Menor é melhor, sem linha de base: passar da meta é vermelho (antes ficava verde).
+  const k = kpi({ sentido: 'menor', agregacao: 'media', meta: 6, minimo: 8, superacao: 5 });
+  assert.equal(desempenhoKpi(k, [med('2027-07', 4.5)], '2027-12').faixa, 'superou');
+  assert.equal(desempenhoKpi(k, [med('2027-07', 6)], '2027-12').faixa, 'meta');
+  assert.equal(desempenhoKpi(k, [med('2027-07', 7)], '2027-12').faixa, 'minimo');
+  const pior = desempenhoKpi(k, [med('2027-07', 9)], '2027-12');
+  assert.equal(pior.faixa, 'abaixo');
+  assert.ok(pior.atingimento! < 1);
+  // Sem mínimo: qualquer valor pior que a meta é vermelho.
+  assert.equal(desempenhoKpi(kpi({ sentido: 'menor', agregacao: 'media', meta: 6 }), [med('2027-07', 6.5)], '2027-12').faixa, 'abaixo');
+  // Maior é melhor.
+  const m = kpi({ sentido: 'maior', agregacao: 'ultimo', linhaBase: 50, minimo: 60, meta: 70, superacao: 80 });
+  assert.equal(desempenhoKpi(m, [med('2027-07', 81)], '2027-12').faixa, 'superou');
+  assert.equal(desempenhoKpi(m, [med('2027-07', 55)], '2027-12').faixa, 'abaixo');
+  // Soma: compara com a meta proporcional aos meses medidos (2 de 12 meses de 120 mil = 20 mil).
+  assert.equal(desempenhoKpi(kpi({ meta: 120000 }), [med('2027-07', 10000), med('2027-08', 11000)], '2027-12').faixa, 'meta');
+  assert.equal(desempenhoKpi(kpi({ meta: 120000 }), [med('2027-07', 5000), med('2027-08', 5000)], '2027-12').faixa, 'abaixo');
+});

@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router';
 import type { EChartsOption } from 'echarts';
 import type { Base } from '../../data/useBase';
 import { useIndicadores } from '../../data/useIndicadores';
-import { curvaS, desempenhoKpi } from '../../domain/indicadores';
+import { curvaS, desempenhoKpi, ROTULO_FAIXA } from '../../domain/indicadores';
 import { formatarData, hoje, nomePessoa, type Farol as TFarol } from '../../domain/rules';
 import type { Projeto, SituacaoEntregavel } from '../../domain/types';
 import { Carregando, Farol } from '../../ui/componentes';
@@ -48,7 +48,7 @@ export function AbaPainel({ base, projeto }: { base: Base; projeto: Projeto }) {
   const farolPrazo = base.farol(projeto);
   const farolFisico: TFarol = r.tarefasTotal ? farolDesvio(desvio) : 'cinza';
   const farolEntregas: TFarol = r.gatesDevidos ? farolDesvio(1 - r.gatesNoPrazo / r.gatesDevidos) : 'cinza';
-  const farolBenef: TFarol = r.atingimentoMedio === undefined ? 'cinza' : r.atingimentoMedio >= 0.9 ? 'verde' : r.atingimentoMedio >= 0.7 ? 'amarelo' : 'vermelho';
+  const farolBenef: TFarol = r.farolBeneficio;
   const ordem: TFarol[] = ['vermelho', 'amarelo', 'verde', 'cinza'];
   const c = ind.custo(projeto);
   const geral = ordem.find((f) => [farolPrazo, farolFisico, farolEntregas, farolBenef, c.farol].includes(f)) ?? 'cinza';
@@ -165,7 +165,10 @@ export function AbaPainel({ base, projeto }: { base: Base; projeto: Projeto }) {
                     <td className="num direita">{formatarValor(k.linhaBase, k.unidade)}</td>
                     <td className="num direita">{formatarValor(k.meta, k.unidade)}</td>
                     <td className="num direita">{formatarValor(d.realizado, k.unidade)}</td>
-                    <td className="num direita">{pct(d.atingimento)}</td>
+                    <td className="num direita">
+                      {d.faixa && <span className={`tag ${{ superou: 'ok', meta: 'ok', minimo: 'alerta', abaixo: 'erro' }[d.faixa]}`} title={ROTULO_FAIXA[d.faixa]}>{pct(d.atingimento)}</span>}
+                      {!d.faixa && pct(d.atingimento)}
+                    </td>
                   </tr>
                 );
               })}

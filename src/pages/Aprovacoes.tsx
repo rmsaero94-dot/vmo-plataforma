@@ -23,7 +23,6 @@ export function Aprovacoes() {
       <div className="cabecalho">
         <div>
           <h1>Aprovações</h1>
-          <div className="sub">Entrada de projetos e passagem de etapa</div>
         </div>
       </div>
       <div className="grade" style={{ gap: 20 }}>

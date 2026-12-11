@@ -5,7 +5,7 @@ import { db } from './db';
 import { migrarParaV2, migrarParaV3 } from './migracoes';
 import { TABELAS, type Auditoria, type Backup, type Tabela } from '../domain/types';
 
-export const VERSAO_BACKUP = 3;
+export const VERSAO_BACKUP = 4;
 
 export function novoId(): string {
   return gerarId();
@@ -38,10 +38,17 @@ export async function salvar<T extends { id: string }>(
   acao: Auditoria['acao'] = 'alterar',
   detalhe?: string,
 ) {
-  await db.transaction('rw', [tabela(nome), db.auditoria], async () => {
+  await db.transaction('rw', [tabela(nome), db.auditoria, db.projetos], async () => {
     await tabela(nome).put(registro);
     await auditar({ pessoaId, tabela: nome, registroId: registro.id, acao, detalhe });
+    await marcarAtualizacao(nome, registro);
   });
+}
+
+/** Qualquer mudança em algo do projeto conta como atualização (base das pendências por inatividade). */
+async function marcarAtualizacao(nome: Tabela, registro: unknown) {
+  const projetoId = (registro as { projetoId?: string } | undefined)?.projetoId;
+  if (nome !== 'projetos' && projetoId) await db.projetos.update(projetoId, { atualizadoEm: new Date().toISOString() });
 }
 
 export async function salvarVarios<T extends { id: string }>(nome: Tabela, registros: T[], pessoaId: string, detalhe?: string) {
@@ -52,7 +59,8 @@ export async function salvarVarios<T extends { id: string }>(nome: Tabela, regis
 }
 
 export async function excluir(nome: Tabela, id: string, pessoaId: string) {
-  await db.transaction('rw', [tabela(nome), db.auditoria], async () => {
+  await db.transaction('rw', [tabela(nome), db.auditoria, db.projetos], async () => {
+    await marcarAtualizacao(nome, await tabela(nome).get(id));
     await tabela(nome).delete(id);
     await auditar({ pessoaId, tabela: nome, registroId: id, acao: 'excluir' });
   });

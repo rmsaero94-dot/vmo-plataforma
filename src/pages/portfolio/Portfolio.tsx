@@ -15,7 +15,6 @@ export function Portfolio() {
       <div className="cabecalho">
         <div>
           <h1>Portfólio</h1>
-          <div className="sub">Programas, projetos e subprojetos</div>
         </div>
         <div className="acoes">
           {pode.criarProjeto(usuario) && (

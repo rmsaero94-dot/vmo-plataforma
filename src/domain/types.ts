@@ -192,7 +192,10 @@ export interface Kpi {
   sentido: Sentido;
   agregacao: Agregacao;
   linhaBase?: number;
+  /** Faixas de desempenho: mínimo aceitável, meta e superação (todas no sentido do KPI). */
+  minimo?: number;
   meta?: number;
+  superacao?: number;
   formaMedicao?: string;
   responsavelId?: ID;
   /** Início dos 12 meses de acompanhamento. Padrão: gate de entrega (C / G4). */
@@ -278,6 +281,26 @@ export interface Atividade {
   fim: string; // AAAA-MM
 }
 
+/** Entregáveis com esta etapa são documentos gerais do projeto (fora dos gates). */
+export const ETAPA_GERAL = 'geral';
+
+export type TipoRegistro = 'ata' | 'nota';
+
+/** Ata de reunião ou nota do projeto (diário de bordo). */
+export interface Registro {
+  id: ID;
+  projetoId: ID;
+  tipo: TipoRegistro;
+  data: ISODate;
+  titulo: string;
+  participantes?: string;
+  conteudo: string;
+  decisoes?: string;
+  encaminhamentos?: string;
+  autorId: ID;
+  criadoEm: string;
+}
+
 export interface Parametro {
   chave: string;
   valor: number | string;
@@ -310,6 +333,7 @@ export const TABELAS = [
   'custos',
   'custosArea',
   'atividades',
+  'registros',
   'parametros',
   'auditoria',
 ] as const;

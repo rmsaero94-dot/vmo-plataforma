@@ -2,8 +2,9 @@
 import { db } from './db';
 import { novoId } from './store';
 import { gerarDatasEtapas, hoje, proximoCodigo, proximoCodigoSub } from '../domain/rules';
-import type { Auditoria, EtapaProjeto, Kpi, Pessoa, Projeto } from '../domain/types';
+import { ETAPA_GERAL, type Auditoria, type EtapaProjeto, type Kpi, type Pessoa, type Projeto, type Registro, type Tarefa } from '../domain/types';
 import { entregaveisMinimos } from './geradores';
+import type { TarefaImportada } from '../domain/cronogramaExcel';
 
 const agora = () => new Date().toISOString();
 
@@ -47,7 +48,7 @@ async function sincronizarEntregaveis(projeto: Projeto) {
   const doPrograma = new Set(etapas.filter((e) => e.programaId === projeto.programaId).map((e) => e.id));
   const atuais = await db.entregaveis.where('projetoId').equals(projeto.id).toArray();
   for (const en of atuais) {
-    if (doPrograma.has(en.etapaId)) continue;
+    if (doPrograma.has(en.etapaId) || en.etapaId === ETAPA_GERAL) continue;
     if ((await db.revisoes.where('entregavelId').equals(en.id).count()) === 0) await db.entregaveis.delete(en.id);
   }
   if (!atuais.some((en) => doPrograma.has(en.etapaId)) && projeto.programaId) {
@@ -124,7 +125,7 @@ export async function reenviarProposta(p: Projeto, autor: Pessoa) {
 export async function excluirProjeto(p: Projeto, autor: Pessoa) {
   const subs = await db.projetos.where('paiId').equals(p.id).count();
   if (subs) throw new Error('Exclua ou mova os subprojetos antes.');
-  await db.transaction('rw', [db.projetos, db.etapasProjeto, db.tarefas, db.auditoria, db.kpis, db.medicoes, db.entregaveis, db.revisoes, db.apontamentos, db.custos], async () => {
+  await db.transaction('rw', [db.projetos, db.etapasProjeto, db.tarefas, db.auditoria, db.kpis, db.medicoes, db.entregaveis, db.revisoes, db.apontamentos, db.custos, db.registros], async () => {
     const kpiIds = (await db.kpis.where('projetoId').equals(p.id).toArray()).map((k) => k.id);
     const entIds = (await db.entregaveis.where('projetoId').equals(p.id).toArray()).map((e) => e.id);
     await db.medicoes.where('kpiId').anyOf(kpiIds).delete();
@@ -135,6 +136,7 @@ export async function excluirProjeto(p: Projeto, autor: Pessoa) {
     await db.tarefas.where('projetoId').equals(p.id).delete();
     await db.apontamentos.where('projetoId').equals(p.id).delete();
     await db.custos.where('projetoId').equals(p.id).delete();
+    await db.registros.where('projetoId').equals(p.id).delete();
     await db.projetos.delete(p.id);
     await db.auditoria.add({ id: novoId(), em: agora(), pessoaId: autor.id, tabela: 'projetos', registroId: p.id, acao: 'excluir', detalhe: `${p.codigo} ${p.nome}` });
   });
@@ -187,7 +189,7 @@ export async function excluirKpi(kpiId: string, autor: Pessoa) {
 
 /** Nova revisão de um entregável (com ou sem arquivo). O entregável passa a "Entregue". */
 export async function novaRevisao(entregavelId: string, autor: Pessoa, descricao: string, arquivo?: File) {
-  await db.transaction('rw', [db.revisoes, db.entregaveis, db.auditoria], async () => {
+  await db.transaction('rw', [db.revisoes, db.entregaveis, db.auditoria, db.projetos], async () => {
     const anteriores = await db.revisoes.where('entregavelId').equals(entregavelId).toArray();
     const numero = anteriores.length ? Math.max(...anteriores.map((r) => r.numero)) + 1 : 0;
     await db.revisoes.add({
@@ -196,6 +198,7 @@ export async function novaRevisao(entregavelId: string, autor: Pessoa, descricao
     });
     const en = await db.entregaveis.get(entregavelId);
     if (en && (en.situacao === 'pendente' || en.situacao === 'em_elaboracao')) await db.entregaveis.put({ ...en, situacao: 'entregue' });
+    if (en) await db.projetos.update(en.projetoId, { atualizadoEm: agora() });
     await db.auditoria.add({ id: novoId(), em: agora(), pessoaId: autor.id, tabela: 'entregaveis', registroId: entregavelId, acao: 'alterar', detalhe: `Revisão ${numero}${arquivo ? ` · ${arquivo.name}` : ''}` });
   });
 }
@@ -205,5 +208,47 @@ export async function excluirEntregavel(entregavelId: string, autor: Pessoa) {
     await db.revisoes.where('entregavelId').equals(entregavelId).delete();
     await db.entregaveis.delete(entregavelId);
     await db.auditoria.add({ id: novoId(), em: agora(), pessoaId: autor.id, tabela: 'entregaveis', registroId: entregavelId, acao: 'excluir' });
+  });
+}
+
+/** Ata ou nota; encaminhamentos da ata podem virar tarefas do cronograma (um por linha). */
+export async function salvarRegistro(r: Registro, autor: Pessoa, criarTarefas: boolean, prazo: string) {
+  await db.transaction('rw', [db.registros, db.tarefas, db.projetos, db.auditoria], async () => {
+    const novo = !(await db.registros.get(r.id));
+    await db.registros.put(r);
+    let tarefas = 0;
+    if (criarTarefas && r.encaminhamentos) {
+      const projeto = await db.projetos.get(r.projetoId);
+      const linhas = r.encaminhamentos.split('\n').map((l) => l.replace(/^[-•*\d.)\s]+/, '').trim()).filter(Boolean);
+      const ordem = (await db.tarefas.where('projetoId').equals(r.projetoId).toArray()).reduce((m, t) => Math.max(m, t.ordem), 0);
+      await db.tarefas.bulkAdd(
+        linhas.map((nome, i): Tarefa => ({
+          id: novoId(), projetoId: r.projetoId, nome, inicio: r.data, fim: prazo < r.data ? r.data : prazo, progresso: 0, situacao: 'a_fazer',
+          marco: false, responsavelId: projeto?.liderId, etapaId: projeto?.etapaAtualId, ordem: ordem + i + 1,
+        })),
+      );
+      tarefas = linhas.length;
+    }
+    await db.projetos.update(r.projetoId, { atualizadoEm: agora() });
+    await db.auditoria.add({ id: novoId(), em: agora(), pessoaId: autor.id, tabela: 'registros', registroId: r.id, acao: novo ? 'criar' : 'alterar', detalhe: `${r.titulo}${tarefas ? ` · ${tarefas} tarefas criadas` : ''}` });
+  });
+}
+
+/** Importa tarefas do modelo Excel. Substituir apaga as tarefas atuais do projeto antes. */
+export async function importarTarefas(projetoId: string, novas: TarefaImportada[], substituir: boolean, pessoaId: string) {
+  await db.transaction('rw', [db.tarefas, db.projetos, db.auditoria], async () => {
+    const projeto = await db.projetos.get(projetoId);
+    const atuais = await db.tarefas.where('projetoId').equals(projetoId).toArray();
+    if (substituir) await db.tarefas.bulkDelete(atuais.map((t) => t.id));
+    const ordem = substituir ? 0 : atuais.reduce((m, t) => Math.max(m, t.ordem), 0);
+    await db.tarefas.bulkAdd(
+      novas.map((t, i): Tarefa => ({
+        id: novoId(), projetoId, nome: t.nome, inicio: t.inicio, fim: t.fim, progresso: t.progresso, situacao: t.situacao, marco: t.marco,
+        etapaId: t.etapaId, responsavelId: t.responsavelId ?? projeto?.liderId, ordem: ordem + i + 1,
+        ...(t.situacao === 'concluida' ? { concluidaEm: t.fim } : {}),
+      })),
+    );
+    await db.projetos.update(projetoId, { atualizadoEm: agora() });
+    await auditar(pessoaId, projetoId, 'alterar', `Cronograma importado do Excel: ${novas.length} tarefas (${substituir ? 'substituiu' : 'acrescentou'})`);
   });
 }

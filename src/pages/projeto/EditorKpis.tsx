@@ -52,7 +52,9 @@ export function EditorKpis({ base, kpis, codigoProjeto, inicioPadrao, somenteLei
                 <th>Unidade</th>
                 <th>Sentido</th>
                 <th className="direita">Linha de base</th>
+                <th className="direita">Mínimo</th>
                 <th className="direita">Meta</th>
+                <th className="direita">Superação</th>
                 <th>Consolida por</th>
                 <th>Medição a partir de</th>
                 {!somenteLeitura && <th />}
@@ -75,7 +77,9 @@ export function EditorKpis({ base, kpis, codigoProjeto, inicioPadrao, somenteLei
                     </span>
                   </td>
                   <td className="direita num">{formatarValor(k.linhaBase, k.unidade)}</td>
+                  <td className="direita num">{formatarValor(k.minimo, k.unidade)}</td>
                   <td className="direita num">{formatarValor(k.meta, k.unidade)}</td>
+                  <td className="direita num">{formatarValor(k.superacao, k.unidade)}</td>
                   <td>{AGREGACAO[k.agregacao]}</td>
                   <td className="num">{k.inicioMedicao ? formatarData(k.inicioMedicao) : <span className="fraco">Padrão{inicioPadrao ? ` (${formatarData(inicioPadrao)})` : ''}</span>}</td>
                   {!somenteLeitura && (
@@ -116,6 +120,7 @@ export function EditorKpis({ base, kpis, codigoProjeto, inicioPadrao, somenteLei
 function FormKpi({ base, kpi, onFechar, onSalvar }: { base: Base; kpi: Kpi; onFechar: () => void; onSalvar: (k: Kpi) => void }) {
   const [k, setK] = useState(kpi);
   const [erro, setErro] = useState('');
+  const [erroFaixa, setErroFaixa] = useState('');
   const set = <C extends keyof Kpi>(c: C, v: Kpi[C]) => setK({ ...k, [c]: v });
   const numero = (s: string) => (s.trim() === '' ? undefined : Number(s.replace(',', '.')));
   const tipos = base.lista('tipoKpi').filter((t) => t.ativo || t.id === k.tipoId);
@@ -123,6 +128,10 @@ function FormKpi({ base, kpi, onFechar, onSalvar }: { base: Base; kpi: Kpi; onFe
 
   const salvar = () => {
     if (!k.nome.trim()) return setErro('Informe o nome do KPI.');
+    const faixas = [k.minimo, k.meta, k.superacao].filter((v): v is number => v !== undefined && !Number.isNaN(v));
+    const ordenada = faixas.every((v, i) => i === 0 || (k.sentido === 'maior' ? v >= faixas[i - 1] : v <= faixas[i - 1]));
+    if (!ordenada) return setErroFaixa(k.sentido === 'maior' ? 'Maior é melhor: mínimo ≤ meta ≤ superação.' : 'Menor é melhor: mínimo ≥ meta ≥ superação.');
+    if ((k.minimo !== undefined || k.superacao !== undefined) && k.meta === undefined) return setErroFaixa('Informe a meta.');
     onSalvar({ ...k, nome: k.nome.trim() });
   };
 
@@ -194,8 +203,17 @@ function FormKpi({ base, kpi, onFechar, onSalvar }: { base: Base; kpi: Kpi; onFe
           <input inputMode="decimal" defaultValue={k.linhaBase ?? ''} onChange={(e) => set('linhaBase', numero(e.target.value))} disabled={!!tipo?.financeiro} placeholder={tipo?.financeiro ? 'Ganho parte de zero' : ''} />
         </label>
         <label className="campo">
+          <span>Mínimo</span>
+          <input inputMode="decimal" defaultValue={k.minimo ?? ''} onChange={(e) => (set('minimo', numero(e.target.value)), setErroFaixa(''))} placeholder="Aceitável (amarelo)" />
+        </label>
+        <label className="campo">
           <span>Meta</span>
-          <input inputMode="decimal" defaultValue={k.meta ?? ''} onChange={(e) => set('meta', numero(e.target.value))} placeholder={tipo?.financeiro ? 'Ganho em 12 meses' : ''} />
+          <input inputMode="decimal" defaultValue={k.meta ?? ''} onChange={(e) => (set('meta', numero(e.target.value)), setErroFaixa(''))} placeholder={tipo?.financeiro ? 'Ganho em 12 meses' : ''} />
+          {erroFaixa && <small className="erro">{erroFaixa}</small>}
+        </label>
+        <label className="campo">
+          <span>Superação</span>
+          <input inputMode="decimal" defaultValue={k.superacao ?? ''} onChange={(e) => (set('superacao', numero(e.target.value)), setErroFaixa(''))} placeholder="Desafio" />
         </label>
         <label className="campo">
           <span>Responsável pela medição</span>

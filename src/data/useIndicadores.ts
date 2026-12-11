@@ -4,6 +4,7 @@ import type { Base } from './useBase';
 import { resumoProjeto, type ResumoProjeto } from '../domain/indicadores';
 import { horasPrevistas, resumoCusto, type ResumoCusto } from '../domain/custos';
 import { hoje } from '../domain/rules';
+import { ETAPA_GERAL } from '../domain/types';
 import type { Apontamento, CustoArea, CustoDireto, Entregavel, Kpi, Medicao, Parametro, Projeto, Tarefa } from '../domain/types';
 
 export interface Indicadores {
@@ -40,7 +41,7 @@ export function useIndicadores(base: Base | undefined): Indicadores | undefined 
     };
     const tPorProj = agrupar(tarefas, (t) => t.projetoId);
     const kPorProj = agrupar(kpis, (k) => k.projetoId);
-    const ePorProj = agrupar(entregaveis, (e) => e.projetoId);
+    const ePorProj = agrupar(entregaveis.filter((e) => e.etapaId !== ETAPA_GERAL), (e) => e.projetoId);
     const epPorProj = agrupar(base.etapasProjeto, (e) => e.projetoId);
     const tiposKpi = base.lista('tipoKpi');
     const cache = new Map<string, ResumoProjeto>();

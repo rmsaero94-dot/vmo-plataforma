@@ -404,7 +404,7 @@ function Entregaveis({
   );
 }
 
-function Revisoes({
+export function Revisoes({
   base,
   entregavel,
   revisoes,

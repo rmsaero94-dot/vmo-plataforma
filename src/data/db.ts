@@ -5,6 +5,7 @@ import type {
   Auditoria,
   CustoArea,
   CustoDireto,
+  Registro,
   Entregavel,
   Etapa,
   EtapaProjeto,
@@ -40,6 +41,7 @@ export class VmoDB extends Dexie {
   custos!: Table<CustoDireto, string>;
   custosArea!: Table<CustoArea, string>;
   atividades!: Table<Atividade, string>;
+  registros!: Table<Registro, string>;
   parametros!: Table<Parametro, string>;
   auditoria!: Table<Auditoria, string>;
 
@@ -75,6 +77,8 @@ export class VmoDB extends Dexie {
         atividades: 'id, pessoaId',
       })
       .upgrade((tx) => migrarParaV3(tx));
+    // v4 (incremento 4): atas e notas do projeto.
+    this.version(4).stores({ registros: 'id, projetoId, data' });
   }
 }
 

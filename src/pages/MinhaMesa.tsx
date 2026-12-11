@@ -1,4 +1,7 @@
-import { useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
+import { useIndicadores } from '../data/useIndicadores';
+import { usePendencias } from '../data/usePendencias';
+import { linkPendencia } from '../ui/Sino';
 import { useBase } from '../data/useBase';
 import { useSessao } from '../session/sessao';
 import { formatarData, nomePessoa } from '../domain/rules';
@@ -9,6 +12,8 @@ export function MinhaMesa() {
   const base = useBase();
   const { usuario } = useSessao();
   const navigate = useNavigate();
+  const ind = useIndicadores(base);
+  const pend = usePendencias(base, ind, usuario);
   if (!base || !usuario) return <Carregando />;
 
   const gestor = usuario.perfil === 'gestor';
@@ -69,7 +74,6 @@ export function MinhaMesa() {
       <div className="cabecalho">
         <div>
           <h1>Minha mesa</h1>
-          <div className="sub">{new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}</div>
         </div>
       </div>
       <div className="grade c4" style={{ marginBottom: 20 }}>
@@ -82,6 +86,26 @@ export function MinhaMesa() {
           </div>
         ))}
       </div>
+      {usuario.perfil !== 'sponsor' && (
+        <div className="card" style={{ marginBottom: 20 }}>
+          <div className="card-topo">
+            <h2>Pendências</h2>
+            <span className="fraco" style={{ marginLeft: 'auto', fontSize: 12 }}>{pend.length ? `${pend.length} item(ns)` : ''}</span>
+          </div>
+          <div className="sino-lista" style={{ maxHeight: 'none' }}>
+            {pend.map((p) => (
+              <Link key={p.id} to={linkPendencia(p)} className={`pendencia ${p.gravidade}`}>
+                <span className="marca" />
+                <span>
+                  <b>{p.texto}</b>
+                  {p.detalhe && <small>{p.detalhe}</small>}
+                </span>
+              </Link>
+            ))}
+            {!pend.length && <div className="vazio">Nada pendente.</div>}
+          </div>
+        </div>
+      )}
       <div className="grade c2">
         <div className="card">
           <div className="card-topo">

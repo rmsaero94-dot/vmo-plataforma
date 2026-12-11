@@ -7,6 +7,7 @@ import { formatarData, hoje, somarDias } from '../../domain/rules';
 import type { Projeto, SituacaoTarefa, Tarefa } from '../../domain/types';
 import { Gantt } from '../../ui/Gantt';
 import type { LinhaGantt } from '../../ui/GanttView';
+import { ExcelCronograma } from './ExcelCronograma';
 
 const SITUACOES: [SituacaoTarefa, string][] = [
   ['a_fazer', 'A fazer'],
@@ -91,11 +92,14 @@ export function AbaCronograma({ base, projeto, podeEditar }: { base: Base; proje
         <span style={{ color: 'var(--grey)', fontSize: 13 }}>
           {tarefas.filter((t) => t.situacao === 'concluida').length} de {tarefas.length} concluídas
         </span>
-        {podeEditar && visao === 'tabela' && (
-          <button className="btn prim" style={{ marginLeft: 'auto' }} onClick={adicionar}>
-            <Plus size={15} /> Nova tarefa
-          </button>
-        )}
+        <span style={{ marginLeft: 'auto', display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <ExcelCronograma base={base} projeto={projeto} tarefas={tarefas} podeEditar={podeEditar} />
+          {podeEditar && visao === 'tabela' && (
+            <button className="btn prim" onClick={adicionar}>
+              <Plus size={15} /> Nova tarefa
+            </button>
+          )}
+        </span>
       </div>
 
       {visao === 'gantt' ? (
@@ -206,7 +210,7 @@ export function AbaCronograma({ base, projeto, podeEditar }: { base: Base; proje
               {!tarefas.length && (
                 <tr>
                   <td colSpan={9} className="vazio">
-                    Sem tarefas. {podeEditar && 'Use “Nova tarefa” para começar o cronograma.'}
+                    Sem tarefas. {podeEditar && 'Use “Nova tarefa” ou importe o modelo Excel.'}
                   </td>
                 </tr>
               )}

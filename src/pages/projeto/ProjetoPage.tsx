@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { ChevronRight, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useBase, type Base } from '../../data/useBase';
 import { useSessao } from '../../session/sessao';
@@ -19,8 +19,9 @@ import { AbaHistorico } from './AbaHistorico';
 import { AbaPainel } from './AbaPainel';
 import { AbaBeneficios } from './AbaBeneficios';
 import { AbaCustos } from './AbaCustos';
+import { AbaRegistros } from './AbaRegistros';
 
-type Aba = 'painel' | 'geral' | 'etapas' | 'cronograma' | 'custos' | 'beneficios' | 'subprojetos' | 'historico';
+type Aba = 'painel' | 'geral' | 'etapas' | 'cronograma' | 'registros' | 'custos' | 'beneficios' | 'subprojetos' | 'historico';
 
 export function ProjetoPage() {
   const { id } = useParams();
@@ -34,7 +35,10 @@ export function ProjetoPage() {
 function Ficha({ base, projeto }: { base: Base; projeto: Projeto }) {
   const { usuario } = useSessao();
   const navigate = useNavigate();
-  const [aba, setAba] = useState<Aba>(projeto.aprovacao === 'aprovado' ? 'painel' : 'geral');
+  const [busca, setBusca] = useSearchParams();
+  const abaUrl = busca.get('aba') as Aba | null;
+  const aba: Aba = abaUrl ?? (projeto.aprovacao === 'aprovado' ? 'painel' : 'geral');
+  const setAba = (a: Aba) => setBusca({ aba: a }, { replace: true });
   const programa = base.programa(projeto.programaId);
   const pai = base.projetos.find((p) => p.id === projeto.paiId);
   const subprojetos = base.projetos.filter((p) => p.paiId === projeto.id);
@@ -49,6 +53,7 @@ function Ficha({ base, projeto }: { base: Base; projeto: Projeto }) {
         ['geral', 'Ficha'],
         ['etapas', 'Etapas e entregáveis'],
         ['cronograma', 'Cronograma'],
+        ['registros', 'Atas e documentos'],
         ['custos', 'Custos e horas'],
         ['beneficios', 'Benefícios'],
         ['subprojetos', `Subprojetos${subprojetos.length ? ` (${subprojetos.length})` : ''}`],
@@ -106,6 +111,7 @@ function Ficha({ base, projeto }: { base: Base; projeto: Projeto }) {
       <Abas abas={abas} ativa={aba} onChange={setAba} />
 
       {aba === 'painel' && <AbaPainel base={base} projeto={projeto} />}
+      {aba === 'registros' && <AbaRegistros base={base} projeto={projeto} />}
       {aba === 'custos' && <AbaCustos base={base} projeto={projeto} />}
       {aba === 'beneficios' && <AbaBeneficios base={base} projeto={projeto} podeEditar={podeEditar} />}
       {aba === 'geral' && <AbaGeral base={base} projeto={projeto} podeEditar={podeEditar || pode.editarProposta(usuario, projeto)} />}
