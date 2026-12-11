@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { FilePlus2, FileText, NotebookPen, Pencil, Plus, Trash2, Users } from 'lucide-react';
+import { FileDown, FilePlus2, FileText, NotebookPen, Pencil, Plus, Trash2, Users } from 'lucide-react';
+import { AtaPdf } from './AtaPdf';
 import type { Base } from '../../data/useBase';
 import { useSessao } from '../../session/sessao';
 import { excluirEntregavel, salvarRegistro } from '../../data/acoes';
@@ -46,6 +47,7 @@ function Registros({ base, projeto }: { base: Base; projeto: Projeto }) {
   const registros = (useTabela<Registro>('registros') ?? []).filter((r) => r.projetoId === projeto.id).sort((a, b) => b.data.localeCompare(a.data) || b.criadoEm.localeCompare(a.criadoEm));
   const [filtro, setFiltro] = useState<'' | TipoRegistro>('');
   const [editando, setEditando] = useState<Registro | null>(null);
+  const [pdf, setPdf] = useState<Registro | null>(null);
   const pode = podeRegistrar(usuario, projeto);
   const novo = (tipo: TipoRegistro) =>
     usuario && setEditando({ id: novoId(), projetoId: projeto.id, tipo, data: hoje(), titulo: tipo === 'ata' ? 'Reunião de acompanhamento' : '', conteudo: '', autorId: usuario.id, criadoEm: new Date().toISOString() });
@@ -80,6 +82,9 @@ function Registros({ base, projeto }: { base: Base; projeto: Projeto }) {
               <span className="fraco num" style={{ marginLeft: 'auto', fontSize: 13 }}>
                 {formatarData(r.data)} · {nomePessoa(base.pessoas, r.autorId)}
               </span>
+              <button className="btn peq" title="Gerar PDF (no diálogo de impressão, escolha Salvar como PDF)" onClick={() => setPdf(r)}>
+                <FileDown size={14} /> PDF
+              </button>
               {pode && (usuario?.id === r.autorId || usuario?.perfil === 'gestor') && (
                 <>
                   <button className="btn so-icone" aria-label="Editar registro" onClick={() => setEditando(r)}>
@@ -115,6 +120,7 @@ function Registros({ base, projeto }: { base: Base; projeto: Projeto }) {
         ))}
         {!lista.length && <div className="card vazio">Nenhum registro ainda. Use atas para reuniões e notas para o diário do projeto.</div>}
       </div>
+      {pdf && <AtaPdf base={base} projeto={projeto} registro={pdf} onFim={() => setPdf(null)} />}
       {editando && <FormRegistro registro={editando} onFechar={() => setEditando(null)} novo={!registros.some((r) => r.id === editando.id)} />}
     </>
   );

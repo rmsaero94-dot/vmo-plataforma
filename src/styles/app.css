@@ -709,3 +709,17 @@ tr.apagada td { opacity: 0.55; }
 .lista-decisao span { display: grid; gap: 2px; font-size: 13px; }
 .lista-decisao small { color: var(--grey); }
 .gantt-box .wx-bar.wx-task.p-base { background-color: #9aa8a1; border-color: #9aa8a1; opacity: 0.75; height: 14px !important; margin-top: 6px; color: transparent; }
+
+/* Folha avulsa (ata/nota em PDF): só existe na impressão */
+.folha-avulsa { display: none; }
+.folha-titulo { font-size: 20px; margin: 16px 24px 10px; }
+.folha-rodape { padding: 14px 24px 0; font-size: 10px; color: #777; text-align: right; }
+@media print {
+  body.imprimir-folha #root { display: none !important; }
+  body.imprimir-folha .folha-avulsa { display: block; color: #111; }
+  body.imprimir-folha { background: #fff; }
+  .folha-avulsa .doc-secao { break-inside: avoid; }
+  .folha-avulsa .doc-tabela-leitura tr { break-inside: avoid; }
+}
+@page ata { size: A4 portrait; margin: 14mm; }
+@media print { body.imprimir-folha .folha-avulsa { page: ata; } }

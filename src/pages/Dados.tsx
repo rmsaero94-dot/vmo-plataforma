@@ -1,11 +1,13 @@
 import { useMemo, useRef, useState } from 'react';
-import { Download, PackageOpen, RotateCcw, Send, Upload } from 'lucide-react';
+import { Download, PackageOpen, RotateCcw, Send, Sparkles, Upload } from 'lucide-react';
 import { useSessao } from '../session/sessao';
 import { baixarArquivo, exportarTudo, importarTudo, useTabela, validarBackup } from '../data/store';
 import { exportarPacote, importarPacote, validarPacote, type PacoteProjetos } from '../data/pacote';
 import { analisarPacote, type ItemPacote, type SituacaoPacote } from '../domain/pacote';
 import type { Projeto } from '../domain/types';
 import { carregarBaseInicial } from '../data/seed';
+import { carregarDemonstracao } from '../data/demonstracao';
+import { CarteiraExcel } from './CarteiraExcel';
 import { pode } from '../domain/permissoes';
 import { hoje } from '../domain/rules';
 import type { Backup } from '../domain/types';
@@ -16,6 +18,7 @@ export function Dados() {
   const arquivo = useRef<HTMLInputElement>(null);
   const [pendente, setPendente] = useState<Backup | null>(null);
   const [confirmaReset, setConfirmaReset] = useState(false);
+  const [confirmaDemo, setConfirmaDemo] = useState(false);
   const [erro, setErro] = useState('');
 
   if (!usuario || usuario.perfil === 'sponsor') return <div className="vazio">Acesso restrito a gestor e líderes.</div>;
@@ -55,8 +58,10 @@ export function Dados() {
       <TrocaProjetos />
       {gestor && (
       <>
+      <h2 style={{ margin: '26px 0 12px' }}>Carga da carteira</h2>
+      <CarteiraExcel />
       <h2 style={{ margin: '26px 0 12px' }}>Base completa</h2>
-      <div className="grade c3">
+      <div className="grade c4">
         <div className="card card-corpo">
           <h2>Exportar</h2>
           <p style={{ color: 'var(--grey)' }}>Cópia de segurança com toda a base, inclusive dados restritos ao gestor. Não envie aos líderes.</p>
@@ -77,6 +82,13 @@ export function Dados() {
           <p style={{ color: 'var(--grey)' }}>Apaga a base e recarrega a carteira 2027 da planilha de capacidade.</p>
           <button className="btn perigo" onClick={() => setConfirmaReset(true)}>
             <RotateCcw size={15} /> Recarregar carteira 2027
+          </button>
+        </div>
+        <div className="card card-corpo">
+          <h2>Demonstração</h2>
+          <p style={{ color: 'var(--grey)' }}>Apaga a base e carrega a carteira com dados fictícios em todas as telas (datas 8 meses para trás).</p>
+          <button className="btn" onClick={() => setConfirmaDemo(true)}>
+            <Sparkles size={15} /> Carregar demonstração
           </button>
         </div>
       </div>
@@ -107,6 +119,32 @@ export function Dados() {
         >
           O arquivo foi exportado em {new Date(pendente.exportadoEm).toLocaleString('pt-BR')} e tem {pendente.dados.projetos.length} projetos. Tudo o que está hoje neste navegador será
           substituído. Exporte a base atual antes, se quiser guardar.
+        </Modal>
+      )}
+      {confirmaDemo && (
+        <Modal
+          titulo="Carregar a base de demonstração?"
+          onFechar={() => setConfirmaDemo(false)}
+          rodape={
+            <>
+              <button className="btn" onClick={() => setConfirmaDemo(false)}>
+                Cancelar
+              </button>
+              <button
+                className="btn prim"
+                style={{ background: '#c2412a', borderColor: '#c2412a' }}
+                onClick={async () => {
+                  await carregarDemonstracao();
+                  setConfirmaDemo(false);
+                  avisar('Demonstração carregada');
+                }}
+              >
+                Apagar e carregar demonstração
+              </button>
+            </>
+          }
+        >
+          Tudo o que está neste navegador será apagado e substituído por dados fictícios. Exporte a base antes, se quiser guardar. Para voltar, use "Recarregar carteira 2027".
         </Modal>
       )}
       {confirmaReset && (

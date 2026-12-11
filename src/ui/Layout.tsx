@@ -1,3 +1,6 @@
+import { useTabela } from '../data/store';
+import { PARAM_DEMO } from '../data/demonstracao';
+import type { Parametro } from '../domain/types';
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router';
 import { ListChecks, ArrowLeftRight, BarChart3, PanelLeftClose, PanelLeftOpen, CheckSquare, Gauge, Database, FileText, FolderKanban, Home, Menu, Monitor, Moon, SlidersHorizontal, Sun, X } from 'lucide-react';
@@ -20,6 +23,7 @@ const TEMAS: [PreferenciaTema, typeof Sun, string][] = [
 ];
 
 export function Layout() {
+  const demo = (useTabela<Parametro>('parametros') ?? []).some((p) => p.chave === PARAM_DEMO && Number(p.valor) === 1);
   const { usuario, pessoas, trocarUsuario } = useSessao();
   const { preferencia, mudar } = useTema();
   const base = useBase();
@@ -111,6 +115,11 @@ export function Layout() {
           <button className="btn so-icone recolher-btn" aria-label={recolhido ? 'Expandir menu lateral' : 'Recolher menu lateral'} title={recolhido ? 'Expandir menu' : 'Recolher menu'} onClick={alternarRecolhido}>
             {recolhido ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
           </button>
+          {demo && (
+            <span className="tag alerta" title="Dados fictícios para conhecer as telas. Para voltar à carteira real: Dados e pacotes › Recarregar carteira 2027.">
+              Demonstração · dados fictícios
+            </span>
+          )}
           <div className="direita">
             <div className="segmentado" role="radiogroup" aria-label="Tema">
               {TEMAS.map(([id, Icone, rotulo]) => (

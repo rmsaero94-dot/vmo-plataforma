@@ -4,7 +4,8 @@ import { db } from './db';
 import { novoId } from './store';
 import { gerarDatasEtapas, hoje, proximoCodigo, proximoCodigoSub, somarDias } from '../domain/rules';
 import { ETAPA_GERAL, type Auditoria, type EtapaProjeto, type Kpi, type Pessoa, type Projeto, type Registro, type Tarefa } from '../domain/types';
-import { entregaveisMinimos } from './geradores';
+import { entregaveisMinimos, kpisDoTexto } from './geradores';
+import type { ResultadoCarteira } from '../domain/carteiraExcel';
 import type { TarefaImportada } from '../domain/cronogramaExcel';
 
 const agora = () => new Date().toISOString();
@@ -61,12 +62,12 @@ async function sincronizarEntregaveis(projeto: Projeto) {
 }
 
 /** Projeto do gestor nasce aprovado; do líder, aguarda aprovação. KPIs vêm do formulário. */
-export async function criarProjeto(d: DadosProjeto, autor: Pessoa, kpis: Kpi[] = []): Promise<Projeto> {
+export async function criarProjeto(d: DadosProjeto, autor: Pessoa, kpis: Kpi[] = [], codigo?: string): Promise<Projeto> {
   const etapas = d.programaId ? await db.etapas.where('programaId').equals(d.programaId).sortBy('ordem') : [];
   const projeto: Projeto = {
     ...d,
     id: novoId(),
-    codigo: await gerarCodigo(d),
+    codigo: codigo || (await gerarCodigo(d)),
     aprovacao: autor.perfil === 'gestor' ? 'aprovado' : 'pendente',
     etapaAtualId: etapas[0]?.id,
     criadoPor: autor.id,
@@ -320,4 +321,59 @@ export async function decidirGate(
       await auditar(gestor.id, ep.projetoId, 'alterar', `Projeto cancelado no gate${comentario ? `: ${comentario}` : ''}`);
     }
   });
+}
+
+/**
+ * Importa a planilha da carteira: cadastra pessoas que faltam, cria projetos novos e atualiza os existentes
+ * (só os campos preenchidos). Etapas são recalculadas quando o plano muda e nenhuma etapa começou.
+ */
+export async function importarCarteira(r: ResultadoCarteira, autor: Pessoa): Promise<{ criados: number; atualizados: number; iguais: number; pessoas: number; etapasMantidas: string[] }> {
+  const pessoas = await db.pessoas.toArray();
+  const norm = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+  const novas: Pessoa[] = r.pessoasNovas
+    .filter((n) => !pessoas.some((p) => norm(p.nome) === norm(n.nome)))
+    .map((n) => ({ id: novoId(), nome: n.nome, perfil: n.perfil, equipeVmo: n.perfil === 'lider', placeholder: false, ativo: true }));
+  if (novas.length) await db.pessoas.bulkAdd(novas);
+  const idPessoa = (nome?: string) => (nome ? [...pessoas, ...novas].find((p) => norm(p.nome) === norm(nome))?.id : undefined);
+
+  let criados = 0;
+  let atualizados = 0;
+  let iguais = 0;
+  const etapasMantidas: string[] = [];
+  // Pais antes dos filhos (o filho procura o pai pelo código).
+  const ordem = [...r.projetos].sort((a, b) => Number(!!a.paiCodigo) - Number(!!b.paiCodigo));
+  for (const it of ordem) {
+    const campos = { ...it.campos };
+    if (it.liderNovo) campos.liderId = idPessoa(it.liderNovo);
+    if (it.sponsorNovo) campos.sponsorId = idPessoa(it.sponsorNovo);
+    if (it.paiCodigo) {
+      const pai = await db.projetos.where('codigo').equals(it.paiCodigo).first();
+      if (pai) campos.paiId = pai.id;
+    }
+    if (!it.id) {
+      const d = { nome: '', objetivo: '', kpisTexto: '', equipe: [], objetivoIds: [], statusId: '', ...campos } as DadosProjeto;
+      const kpis = kpisDoTexto({ id: 'x', codigo: 'x', kpisTexto: d.kpisTexto } as Projeto).map((k) => ({ ...k, id: novoId() }));
+      await criarProjeto(d, { ...autor, perfil: 'gestor' }, kpis, it.codigo);
+      criados++;
+      continue;
+    }
+    const atual = await db.projetos.get(it.id);
+    if (!atual) continue;
+    const semMudanca = Object.entries(campos).every(([k, v]) => JSON.stringify(atual[k as keyof Projeto] ?? null) === JSON.stringify(v ?? null));
+    if (semMudanca && !(it.kpis.length && (await db.kpis.where('projetoId').equals(atual.id).count()) === 0)) {
+      iguais++;
+      continue;
+    }
+    const etapas = await db.etapasProjeto.where('projetoId').equals(atual.id).toArray();
+    const comecou = etapas.some((e) => e.situacao !== 'nao_iniciada');
+    if (it.mudouPlano && comecou && atual.programaId === (campos.programaId ?? atual.programaId)) etapasMantidas.push(atual.codigo);
+    await atualizarProjeto({ ...atual, ...campos }, autor, it.mudouPlano && !comecou);
+    if (it.kpis.length && (await db.kpis.where('projetoId').equals(atual.id).count()) === 0) {
+      const p = (await db.projetos.get(atual.id))!;
+      await db.kpis.bulkAdd(kpisDoTexto(p).map((k) => ({ ...k, id: novoId() })));
+    }
+    atualizados++;
+  }
+  await db.auditoria.add({ id: novoId(), em: agora(), pessoaId: autor.id, tabela: 'projetos', registroId: '*', acao: 'importar', detalhe: `Carteira em Excel: ${criados} criado(s), ${atualizados} atualizado(s)` });
+  return { criados, atualizados, iguais, pessoas: novas.length, etapasMantidas };
 }
