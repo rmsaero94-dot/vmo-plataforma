@@ -6,7 +6,8 @@ import { criarProjeto, type DadosProjeto } from '../../data/acoes';
 import { pode } from '../../domain/permissoes';
 import { avisar, Carregando } from '../../ui/componentes';
 import { FormProjeto, validarProjeto } from './FormProjeto';
-import type { Pessoa } from '../../domain/types';
+import { EditorKpis } from './EditorKpis';
+import type { Kpi, Pessoa } from '../../domain/types';
 
 function inicial(base: Base, usuario: Pessoa | undefined, programaId?: string, paiId?: string): DadosProjeto {
   const pai = base.projetos.find((p) => p.id === paiId);
@@ -19,7 +20,7 @@ function inicial(base: Base, usuario: Pessoa | undefined, programaId?: string, p
     kpisTexto: '',
     liderId: usuario?.perfil === 'lider' ? usuario.id : undefined,
     sponsorId: pai?.sponsorId,
-    equipeIds: [],
+    equipe: [],
     statusId: naoIniciado?.id ?? '',
     objetivoIds: pai?.objetivoIds ?? [],
     frenteId: pai?.frenteId,
@@ -44,6 +45,7 @@ function NovoProjetoForm({ base }: { base: Base }) {
   const [valor, setValor] = useState<DadosProjeto>(() => inicial(base, usuario, params.get('programa') ?? undefined, paiId));
   const [erros, setErros] = useState<ReturnType<typeof validarProjeto>>({});
   const [salvando, setSalvando] = useState(false);
+  const [kpis, setKpis] = useState<Kpi[]>([]);
   const pai = base.projetos.find((p) => p.id === paiId);
 
   if (!pode.criarProjeto(usuario)) return <div className="vazio">Seu perfil não cria projetos.</div>;
@@ -53,7 +55,7 @@ function NovoProjetoForm({ base }: { base: Base }) {
     setErros(e);
     if (Object.keys(e).length || !usuario) return;
     setSalvando(true);
-    const p = await criarProjeto(valor, usuario);
+    const p = await criarProjeto(valor, usuario, kpis);
     avisar(p.aprovacao === 'pendente' ? `${p.codigo} enviado para aprovação do gestor` : `${p.codigo} criado`);
     navigate(`/projeto/${p.id}`);
   };
@@ -76,8 +78,17 @@ function NovoProjetoForm({ base }: { base: Base }) {
       <div className="card">
         <div className="card-corpo">
           <FormProjeto base={base} valor={valor} onChange={setValor} erros={erros} podeStatus={usuario?.perfil === 'gestor'} programaFixo={!!pai} />
+          <div className="secao">
+            <div className="rotulo" style={{ marginBottom: 10 }}>KPIs do projeto</div>
+            <EditorKpis
+              base={base}
+              kpis={kpis}
+              onSalvar={(k) => setKpis((l) => (l.some((x) => x.id === k.id) ? l.map((x) => (x.id === k.id ? k : x)) : [...l, k]))}
+              onExcluir={(k) => setKpis((l) => l.filter((x) => x.id !== k.id))}
+            />
+          </div>
         </div>
-        <div className="card-topo" style={{ borderTop: '1px solid var(--line)', borderBottom: 0, justifyContent: 'flex-end' }}>
+        <div className="card-rodape">
           <button className="btn" onClick={() => navigate(-1)}>
             Cancelar
           </button>

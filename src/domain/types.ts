@@ -14,7 +14,9 @@ export type LookupKind =
   | 'origem'
   | 'status'
   | 'artefato'
-  | 'cargo';
+  | 'cargo'
+  | 'tipoKpi'
+  | 'tipoDocumento';
 
 export type StatusCategoria = 'backlog' | 'ativo' | 'finalizado' | 'cancelado';
 
@@ -27,6 +29,10 @@ export interface Lookup {
   ativo: boolean;
   /** Só para kind = 'status'. */
   categoria?: StatusCategoria;
+  /** Só para kind = 'tipoKpi': valor em R$. */
+  financeiro?: boolean;
+  /** Só para kind = 'tipoKpi': entra no ROI (hard saving). */
+  contaRoi?: boolean;
 }
 
 export interface Programa {
@@ -61,7 +67,10 @@ export interface Etapa {
   decisor: string;
   /** Percentual das horas do líder previsto para a etapa (0 a 1). */
   pctHoras: number;
+  /** Entregáveis mínimos obrigatórios da etapa. */
   artefatos: string[];
+  /** Sugestões ao adicionar entregáveis (kit recomendado do manual). */
+  recomendados?: string[];
 }
 
 export interface Pessoa {
@@ -81,6 +90,14 @@ export interface Pessoa {
   ativo: boolean;
 }
 
+export interface MembroEquipe {
+  id: ID;
+  /** Pessoa cadastrada; se vazio, usa nomeLivre. */
+  pessoaId?: ID;
+  nomeLivre?: string;
+  papel?: string;
+}
+
 export type Aprovacao = 'pendente' | 'aprovado' | 'devolvido';
 export type Trilha = 'cascata' | 'agil';
 export type PapelExcelencia = 'executora' | 'mentora';
@@ -94,10 +111,11 @@ export interface Projeto {
   paiId?: ID;
   nome: string;
   objetivo: string;
+  /** Texto livre herdado da planilha; os KPIs estruturados ficam na tabela kpis. */
   kpisTexto: string;
   liderId?: ID;
   sponsorId?: ID;
-  equipeIds: ID[];
+  equipe: MembroEquipe[];
   statusId: ID;
   aprovacao: Aprovacao;
   comentarioAprovacao?: string;
@@ -147,6 +165,68 @@ export interface Tarefa {
   marco: boolean;
   etapaId?: ID;
   ordem: number;
+  /** Data em que chegou a 100% (alimenta a curva S realizada). */
+  concluidaEm?: ISODate;
+}
+
+export type Sentido = 'maior' | 'menor';
+export type Agregacao = 'soma' | 'media' | 'ultimo';
+
+/** Indicador que mede o benefício do projeto. */
+export interface Kpi {
+  id: ID;
+  projetoId: ID;
+  codigo: string; // VET-01-K1
+  nome: string;
+  tipoId?: ID;
+  unidade: string;
+  sentido: Sentido;
+  agregacao: Agregacao;
+  linhaBase?: number;
+  meta?: number;
+  formaMedicao?: string;
+  responsavelId?: ID;
+  /** Início dos 12 meses de acompanhamento. Padrão: gate de entrega (C / G4). */
+  inicioMedicao?: ISODate;
+  ordem: number;
+}
+
+export interface Medicao {
+  id: ID;
+  kpiId: ID;
+  mes: string; // AAAA-MM
+  valor: number;
+  comentario?: string;
+}
+
+export type SituacaoEntregavel = 'pendente' | 'em_elaboracao' | 'entregue' | 'aprovado';
+
+export interface Entregavel {
+  id: ID;
+  projetoId: ID;
+  etapaId: ID;
+  nome: string;
+  tipoDocumentoId?: ID;
+  /** Mínimo exigido pelo manual do programa. */
+  obrigatorio: boolean;
+  situacao: SituacaoEntregavel;
+  responsavelId?: ID;
+  prazo?: ISODate;
+  ordem: number;
+}
+
+export interface Revisao {
+  id: ID;
+  entregavelId: ID;
+  numero: number; // 0, 1, 2...
+  data: string;
+  autorId: ID;
+  descricao?: string;
+  arquivoNome?: string;
+  arquivoTipo?: string;
+  arquivoTamanho?: number;
+  /** Conteúdo do arquivo (no backup vira data URL). */
+  arquivo?: Blob;
 }
 
 export interface Parametro {
@@ -173,6 +253,10 @@ export const TABELAS = [
   'projetos',
   'etapasProjeto',
   'tarefas',
+  'kpis',
+  'medicoes',
+  'entregaveis',
+  'revisoes',
   'parametros',
   'auditoria',
 ] as const;

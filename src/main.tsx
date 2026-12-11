@@ -5,6 +5,11 @@ import App from './App';
 import { baseVazia } from './data/store';
 import { carregarBaseInicial } from './data/seed';
 
+// Aplica o tema antes do primeiro desenho (evita piscar).
+const pref = localStorage.getItem('vmo.tema') ?? 'auto';
+document.documentElement.dataset.tema =
+  pref === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'escuro' : 'claro') : pref;
+
 async function iniciar() {
   // Primeiro acesso neste navegador: carrega cadastros padrão e a carteira 2027.
   if (await baseVazia()) await carregarBaseInicial();

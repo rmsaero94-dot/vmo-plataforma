@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
-import { Gantt, Willow, type IColumnConfig, type ITask } from '@svar-ui/react-gantt';
+import { Gantt, Willow, WillowDark, type IColumnConfig, type ITask } from '@svar-ui/react-gantt';
+import { useTema } from '../session/tema';
 import '@svar-ui/react-gantt/all.css';
 import { deISO, formatarData, hoje, somarDias } from '../domain/rules';
 
@@ -69,11 +70,13 @@ export function GanttView({ linhas, colunas, altura = 560, larguraGrade = 440, o
     { id: 'end', header: 'Fim', width: 92, align: 'center', template: (_v: unknown, t: ITask) => formatarData(t.$fim) },
   ];
 
+  const { tema } = useTema();
+  const Tema = tema === 'escuro' ? WillowDark : Willow;
   if (!tasks.length) return <div className="vazio card">Nada com datas para exibir.</div>;
 
   return (
     <div className="gantt-box" style={{ height: altura }}>
-      <Willow fonts={false}>
+      <Tema fonts={false}>
         <Gantt
           readonly
           tasks={tasks}
@@ -96,7 +99,7 @@ export function GanttView({ linhas, colunas, altura = 560, larguraGrade = 440, o
             api.on('select-task', (ev: { id: string | number }) => onAbrir?.(String(ev.id)));
           }}
         />
-      </Willow>
+      </Tema>
     </div>
   );
 }

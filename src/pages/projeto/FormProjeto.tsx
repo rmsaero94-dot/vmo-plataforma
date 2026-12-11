@@ -1,5 +1,6 @@
 import type { Base } from '../../data/useBase';
 import type { DadosProjeto } from '../../data/acoes';
+import { EditorEquipe } from './EditorEquipe';
 
 interface Props {
   base: Base;
@@ -33,7 +34,7 @@ export function FormProjeto({ base, valor: v, onChange, somenteLeitura, podeStat
   const ativos = (kind: Parameters<Base['lista']>[0]) => base.lista(kind).filter((l) => l.ativo);
   const dis = somenteLeitura;
 
-  const alternar = (k: 'objetivoIds' | 'equipeIds', id: string) => {
+  const alternar = (k: 'objetivoIds', id: string) => {
     const atual = v[k];
     set(k, atual.includes(id) ? atual.filter((x) => x !== id) : [...atual, id]);
   };
@@ -73,11 +74,6 @@ export function FormProjeto({ base, valor: v, onChange, somenteLeitura, podeStat
         <span>Objetivo</span>
         <textarea value={v.objetivo} disabled={dis} onChange={(e) => set('objetivo', e.target.value)} />
       </label>
-      <label className="campo w12">
-        <span>KPIs</span>
-        <textarea value={v.kpisTexto} disabled={dis} onChange={(e) => set('kpisTexto', e.target.value)} style={{ minHeight: 60 }} />
-      </label>
-
       <label className="campo w3">
         <span>Líder</span>
         <select value={v.liderId ?? ''} disabled={dis} onChange={(e) => set('liderId', e.target.value || undefined)}>
@@ -185,14 +181,7 @@ export function FormProjeto({ base, valor: v, onChange, somenteLeitura, podeStat
       </div>
       <div className="campo w12">
         <span>Equipe</span>
-        <div className="chips">
-          {lideres.map((p) => (
-            <label key={p.id} className={v.equipeIds.includes(p.id) ? 'on' : ''}>
-              <input type="checkbox" disabled={dis} checked={v.equipeIds.includes(p.id)} onChange={() => alternar('equipeIds', p.id)} />
-              {p.nome}
-            </label>
-          ))}
-        </div>
+        <EditorEquipe base={base} equipe={v.equipe} somenteLeitura={dis} onChange={(equipe) => set('equipe', equipe)} />
       </div>
       <label className="campo w12">
         <span>Observações</span>

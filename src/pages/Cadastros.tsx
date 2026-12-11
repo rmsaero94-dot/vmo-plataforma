@@ -148,7 +148,7 @@ function Etapas({ base, gravar }: { base: Base; gravar: Gravar }) {
     gravar<Etapa>('etapas', { id: novoId(), programaId, codigo: 'N', nome: 'Nova etapa', ordem: etapas.length + 1, decisor: '', pctHoras: 0, artefatos: [] });
   return (
     <Tabela
-      cabecalho={['Ordem', 'Código', 'Nome', 'Decisor', '% horas do líder', 'Entregáveis mínimos (separe por vírgula)']}
+      cabecalho={['Ordem', 'Código', 'Nome', 'Decisor', '% horas do líder', 'Entregáveis mínimos (separe por ;)', 'Entregáveis recomendados (separe por ;)']}
       onNovo={novo}
       rotuloNovo="Etapa"
       topo={
@@ -176,16 +176,18 @@ function Etapas({ base, gravar }: { base: Base; gravar: Gravar }) {
             <Texto tipo="number" valor={Math.round(e.pctHoras * 1000) / 10} onSalvar={(v) => gravar('etapas', { ...e, pctHoras: Number(v) / 100 })} />
           </td>
           <td>
-            <Texto
-              valor={e.artefatos.join(', ')}
-              onSalvar={(v) => gravar('etapas', { ...e, artefatos: v.split(',').map((s) => s.trim()).filter(Boolean) })}
-            />
+            <Texto valor={e.artefatos.join('; ')} onSalvar={(v) => gravar('etapas', { ...e, artefatos: lista(v) })} />
+          </td>
+          <td>
+            <Texto valor={(e.recomendados ?? []).join('; ')} onSalvar={(v) => gravar('etapas', { ...e, recomendados: lista(v) })} />
           </td>
         </tr>
       ))}
     </Tabela>
   );
 }
+
+const lista = (v: string) => v.split(';').map((s) => s.trim()).filter(Boolean);
 
 function Portes({ base, gravar }: { base: Base; gravar: Gravar }) {
   const [programaId, setProgramaId] = useState(base.programas[0]?.id ?? '');

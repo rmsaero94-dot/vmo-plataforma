@@ -2,7 +2,8 @@
 import { db } from './db';
 import { novoId } from './store';
 import { gerarDatasEtapas, hoje, proximoCodigo, proximoCodigoSub } from '../domain/rules';
-import type { Auditoria, EtapaProjeto, Pessoa, Projeto } from '../domain/types';
+import type { Auditoria, EtapaProjeto, Kpi, Pessoa, Projeto } from '../domain/types';
+import { entregaveisMinimos } from './geradores';
 
 const agora = () => new Date().toISOString();
 
@@ -40,8 +41,22 @@ export async function regenerarEtapas(projeto: Projeto) {
   await db.etapasProjeto.bulkAdd(novas);
 }
 
-/** Projeto do gestor nasce aprovado; do líder, aguarda aprovação. */
-export async function criarProjeto(d: DadosProjeto, autor: Pessoa): Promise<Projeto> {
+/** Entregáveis mínimos do programa; remove os de outro programa que ainda não têm revisão. */
+async function sincronizarEntregaveis(projeto: Projeto) {
+  const etapas = await db.etapas.toArray();
+  const doPrograma = new Set(etapas.filter((e) => e.programaId === projeto.programaId).map((e) => e.id));
+  const atuais = await db.entregaveis.where('projetoId').equals(projeto.id).toArray();
+  for (const en of atuais) {
+    if (doPrograma.has(en.etapaId)) continue;
+    if ((await db.revisoes.where('entregavelId').equals(en.id).count()) === 0) await db.entregaveis.delete(en.id);
+  }
+  if (!atuais.some((en) => doPrograma.has(en.etapaId)) && projeto.programaId) {
+    await db.entregaveis.bulkAdd(entregaveisMinimos(projeto, etapas));
+  }
+}
+
+/** Projeto do gestor nasce aprovado; do líder, aguarda aprovação. KPIs vêm do formulário. */
+export async function criarProjeto(d: DadosProjeto, autor: Pessoa, kpis: Kpi[] = []): Promise<Projeto> {
   const etapas = d.programaId ? await db.etapas.where('programaId').equals(d.programaId).sortBy('ordem') : [];
   const projeto: Projeto = {
     ...d,
@@ -53,9 +68,11 @@ export async function criarProjeto(d: DadosProjeto, autor: Pessoa): Promise<Proj
     criadoEm: agora(),
     atualizadoEm: agora(),
   };
-  await db.transaction('rw', [db.projetos, db.etapasProjeto, db.etapas, db.portes, db.auditoria], async () => {
+  await db.transaction('rw', [db.projetos, db.etapasProjeto, db.etapas, db.portes, db.auditoria, db.kpis, db.entregaveis, db.revisoes], async () => {
     await db.projetos.add(projeto);
     await regenerarEtapas(projeto);
+    await sincronizarEntregaveis(projeto);
+    await db.kpis.bulkAdd(kpis.map((k, i) => ({ ...k, projetoId: projeto.id, codigo: `${projeto.codigo}-K${i + 1}` })));
     await auditar(autor.id, projeto.id, 'criar', projeto.aprovacao === 'pendente' ? 'Enviado para aprovação' : undefined);
   });
   return projeto;
@@ -73,9 +90,10 @@ export async function atualizarProjeto(p: Projeto, autor: Pessoa, recalcularEtap
     if (porte?.programaId !== p.programaId) atualizado.porteId = undefined;
     recalcularEtapas = true;
   }
-  await db.transaction('rw', [db.projetos, db.etapasProjeto, db.etapas, db.portes, db.auditoria], async () => {
+  await db.transaction('rw', [db.projetos, db.etapasProjeto, db.etapas, db.portes, db.auditoria, db.entregaveis, db.revisoes], async () => {
     await db.projetos.put(atualizado);
     if (recalcularEtapas) await regenerarEtapas(atualizado);
+    if (anterior?.programaId !== atualizado.programaId) await sincronizarEntregaveis(atualizado);
     await auditar(autor.id, p.id, 'alterar', recalcularEtapas ? 'Datas das etapas recalculadas' : undefined);
   });
 }
@@ -106,7 +124,13 @@ export async function reenviarProposta(p: Projeto, autor: Pessoa) {
 export async function excluirProjeto(p: Projeto, autor: Pessoa) {
   const subs = await db.projetos.where('paiId').equals(p.id).count();
   if (subs) throw new Error('Exclua ou mova os subprojetos antes.');
-  await db.transaction('rw', [db.projetos, db.etapasProjeto, db.tarefas, db.auditoria], async () => {
+  await db.transaction('rw', [db.projetos, db.etapasProjeto, db.tarefas, db.auditoria, db.kpis, db.medicoes, db.entregaveis, db.revisoes], async () => {
+    const kpiIds = (await db.kpis.where('projetoId').equals(p.id).toArray()).map((k) => k.id);
+    const entIds = (await db.entregaveis.where('projetoId').equals(p.id).toArray()).map((e) => e.id);
+    await db.medicoes.where('kpiId').anyOf(kpiIds).delete();
+    await db.revisoes.where('entregavelId').anyOf(entIds).delete();
+    await db.kpis.where('projetoId').equals(p.id).delete();
+    await db.entregaveis.where('projetoId').equals(p.id).delete();
     await db.etapasProjeto.where('projetoId').equals(p.id).delete();
     await db.tarefas.where('projetoId').equals(p.id).delete();
     await db.projetos.delete(p.id);
@@ -124,12 +148,14 @@ export async function enviarEtapa(ep: EtapaProjeto, autor: Pessoa, comentario?: 
 
 /** Gestor aprova (libera a próxima etapa) ou devolve com comentário. */
 export async function decidirEtapa(ep: EtapaProjeto, gestor: Pessoa, aprovar: boolean, comentario?: string) {
-  await db.transaction('rw', [db.etapasProjeto, db.etapas, db.projetos, db.auditoria], async () => {
+  await db.transaction('rw', [db.etapasProjeto, db.etapas, db.projetos, db.auditoria, db.entregaveis], async () => {
     if (!aprovar) {
       await db.etapasProjeto.put({ ...ep, situacao: 'devolvida', comentario });
     } else {
       const hojeISO = hoje();
       await db.etapasProjeto.put({ ...ep, situacao: 'aprovada', fimReal: hojeISO, comentario });
+      const entregues = await db.entregaveis.where('projetoId').equals(ep.projetoId).filter((e) => e.etapaId === ep.etapaId && e.situacao === 'entregue').toArray();
+      await db.entregaveis.bulkPut(entregues.map((e) => ({ ...e, situacao: 'aprovado' as const })));
       const projeto = await db.projetos.get(ep.projetoId);
       const etapas = await db.etapas.where('programaId').equals(projeto?.programaId ?? '').sortBy('ordem');
       const atual = etapas.findIndex((e) => e.id === ep.etapaId);
@@ -146,5 +172,36 @@ export async function decidirEtapa(ep: EtapaProjeto, gestor: Pessoa, aprovar: bo
       id: novoId(), em: agora(), pessoaId: gestor.id, tabela: 'etapasProjeto', registroId: ep.id,
       acao: aprovar ? 'aprovar' : 'devolver', detalhe: comentario,
     });
+  });
+}
+
+export async function excluirKpi(kpiId: string, autor: Pessoa) {
+  await db.transaction('rw', [db.kpis, db.medicoes, db.auditoria], async () => {
+    await db.medicoes.where('kpiId').equals(kpiId).delete();
+    await db.kpis.delete(kpiId);
+    await db.auditoria.add({ id: novoId(), em: agora(), pessoaId: autor.id, tabela: 'kpis', registroId: kpiId, acao: 'excluir' });
+  });
+}
+
+/** Nova revisão de um entregável (com ou sem arquivo). O entregável passa a "Entregue". */
+export async function novaRevisao(entregavelId: string, autor: Pessoa, descricao: string, arquivo?: File) {
+  await db.transaction('rw', [db.revisoes, db.entregaveis, db.auditoria], async () => {
+    const anteriores = await db.revisoes.where('entregavelId').equals(entregavelId).toArray();
+    const numero = anteriores.length ? Math.max(...anteriores.map((r) => r.numero)) + 1 : 0;
+    await db.revisoes.add({
+      id: novoId(), entregavelId, numero, data: hoje(), autorId: autor.id, descricao: descricao || undefined,
+      arquivoNome: arquivo?.name, arquivoTipo: arquivo?.type, arquivoTamanho: arquivo?.size, arquivo,
+    });
+    const en = await db.entregaveis.get(entregavelId);
+    if (en && (en.situacao === 'pendente' || en.situacao === 'em_elaboracao')) await db.entregaveis.put({ ...en, situacao: 'entregue' });
+    await db.auditoria.add({ id: novoId(), em: agora(), pessoaId: autor.id, tabela: 'entregaveis', registroId: entregavelId, acao: 'alterar', detalhe: `Revisão ${numero}${arquivo ? ` · ${arquivo.name}` : ''}` });
+  });
+}
+
+export async function excluirEntregavel(entregavelId: string, autor: Pessoa) {
+  await db.transaction('rw', [db.revisoes, db.entregaveis, db.auditoria], async () => {
+    await db.revisoes.where('entregavelId').equals(entregavelId).delete();
+    await db.entregaveis.delete(entregavelId);
+    await db.auditoria.add({ id: novoId(), em: agora(), pessoaId: autor.id, tabela: 'entregaveis', registroId: entregavelId, acao: 'excluir' });
   });
 }

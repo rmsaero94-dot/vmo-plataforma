@@ -1,9 +1,10 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import type { Table } from 'dexie';
 import { db } from './db';
+import { migrarParaV2 } from './migracoes';
 import { TABELAS, type Auditoria, type Backup, type Tabela } from '../domain/types';
 
-export const VERSAO_BACKUP = 1;
+export const VERSAO_BACKUP = 2;
 
 export function novoId(): string {
   return crypto.randomUUID();
@@ -61,9 +62,26 @@ export async function lerParametro<T extends number | string>(chave: string, pad
   return (p?.valor as T) ?? padrao;
 }
 
+function blobParaDataUrl(b: Blob): Promise<string> {
+  return new Promise((ok, erro) => {
+    const r = new FileReader();
+    r.onload = () => ok(String(r.result));
+    r.onerror = () => erro(r.error);
+    r.readAsDataURL(b);
+  });
+}
+
+async function dataUrlParaBlob(url: string): Promise<Blob> {
+  return (await fetch(url)).blob();
+}
+
 export async function exportarTudo(): Promise<Backup> {
   const dados = {} as Backup['dados'];
   for (const nome of TABELAS) dados[nome] = await tabela(nome).toArray();
+  // Arquivos anexados viram texto (data URL) para caber no JSON.
+  dados.revisoes = await Promise.all(
+    (dados.revisoes as { arquivo?: Blob }[]).map(async (r) => (r.arquivo instanceof Blob ? { ...r, arquivo: await blobParaDataUrl(r.arquivo) } : r)),
+  );
   return { formato: 'vmo-plataforma', versao: VERSAO_BACKUP, exportadoEm: new Date().toISOString(), dados };
 }
 
@@ -75,6 +93,15 @@ export function validarBackup(obj: unknown): obj is Backup {
 /** Substitui toda a base pelo conteúdo do arquivo. */
 export async function importarTudo(backup: Backup, pessoaId: string) {
   const tabelas = TABELAS.map(tabela);
+  if (Array.isArray(backup.dados.revisoes)) {
+    backup.dados.revisoes = await Promise.all(
+      (backup.dados.revisoes as { arquivo?: unknown }[]).map(async (r) =>
+        typeof r.arquivo === 'string' && r.arquivo.startsWith('data:') ? { ...r, arquivo: await dataUrlParaBlob(r.arquivo) } : r,
+      ),
+    );
+  }
+  // Backup da versão 1 (sem KPIs/entregáveis): importa e completa como na migração.
+  const v1 = !backup.dados.kpis;
   await db.transaction('rw', tabelas, async () => {
     for (const nome of TABELAS) {
       await tabela(nome).clear();
@@ -83,6 +110,7 @@ export async function importarTudo(backup: Backup, pessoaId: string) {
     }
     await auditar({ pessoaId, tabela: '*', registroId: '*', acao: 'importar', detalhe: `Backup de ${backup.exportadoEm}` });
   });
+  if (v1) await db.transaction('rw', db.tables, (tx) => migrarParaV2(tx));
 }
 
 export async function baseVazia(): Promise<boolean> {

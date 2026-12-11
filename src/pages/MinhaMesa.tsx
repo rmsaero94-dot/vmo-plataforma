@@ -13,7 +13,7 @@ export function MinhaMesa() {
 
   const gestor = usuario.perfil === 'gestor';
   const meus = base.projetos.filter((p) =>
-    gestor ? p.aprovacao === 'aprovado' : usuario.perfil === 'sponsor' ? p.sponsorId === usuario.id : p.liderId === usuario.id || p.equipeIds.includes(usuario.id),
+    gestor ? p.aprovacao === 'aprovado' : usuario.perfil === 'sponsor' ? p.sponsorId === usuario.id : p.liderId === usuario.id || p.equipe.some((m) => m.pessoaId === usuario.id),
   );
   const ativos = meus.filter((p) => p.aprovacao === 'aprovado' && base.categoria(p) === 'ativo');
   const criticos = ativos.filter((p) => base.farol(p) === 'vermelho');

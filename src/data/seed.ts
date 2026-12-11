@@ -1,8 +1,11 @@
+import { MINIMOS, RECOMENDADOS } from './artefatos';
 // Carga inicial: cadastros padrão (manuais Rev.02) + carteira 2027 da planilha de capacidade.
 // Valores de HH ficam no padrão do parâmetro; não há salário real na base de testes.
 import carteira from './carteira-2027.json';
 import { db } from './db';
 import { novoId } from './store';
+import { entregaveisMinimos, kpisDoTexto, lookupsNovos } from './geradores';
+import { PARAMETROS_V2 } from './migracoes';
 import { gerarDatasEtapas, porteMaisProximo } from '../domain/rules';
 import type { Etapa, EtapaProjeto, Lookup, Parametro, Pessoa, Porte, Programa, Projeto } from '../domain/types';
 
@@ -16,33 +19,34 @@ export const PROGRAMAS: Programa[] = [
   { id: 'prog-lastro', nome: 'Lastro', prefixo: 'LAS', cor: '#5A6B62', logo: 'lastro', ordem: 3, ativo: true, descricao: 'Redesenho e modelagem de processos' },
 ];
 
-function etapa(programaId: string, prefixo: string, ordem: number, codigo: string, nome: string, decisor: string, pctHoras: number, artefatos: string[] = []): Etapa {
-  return { id: `et-${prefixo}-${codigo.toLowerCase()}`, programaId, codigo, nome, ordem, decisor, pctHoras, artefatos };
+function etapa(programaId: string, prefixo: string, ordem: number, codigo: string, nome: string, decisor: string, pctHoras: number): Etapa {
+  const id = `et-${prefixo}-${codigo.toLowerCase()}`;
+  return { id, programaId, codigo, nome, ordem, decisor, pctHoras, artefatos: MINIMOS[id] ?? [], recomendados: RECOMENDADOS[id] ?? [] };
 }
 
 export const ETAPAS: Etapa[] = [
   etapa('prog-vetor', 'vet', 1, 'G0', 'Ideia', 'VMO', 0.05),
-  etapa('prog-vetor', 'vet', 2, 'G1', 'Iniciação', 'Comitê', 0.1, ['Charter']),
-  etapa('prog-vetor', 'vet', 3, 'G2', 'Planejamento', 'Sponsor', 0.15, ['EAP', 'Cronograma', 'Orçamento', 'RACI', 'Riscos']),
-  etapa('prog-vetor', 'vet', 4, 'G3', 'Execução', 'Sponsor', 0.5, ['Change log']),
-  etapa('prog-vetor', 'vet', 5, 'G4', 'Encerramento', 'Comitê', 0.15, ['Termo de encerramento']),
+  etapa('prog-vetor', 'vet', 2, 'G1', 'Iniciação', 'Comitê', 0.1),
+  etapa('prog-vetor', 'vet', 3, 'G2', 'Planejamento', 'Sponsor', 0.15),
+  etapa('prog-vetor', 'vet', 4, 'G3', 'Execução por fase', 'Sponsor', 0.5),
+  etapa('prog-vetor', 'vet', 5, 'G4', 'Encerramento', 'Comitê', 0.15),
   etapa('prog-vetor', 'vet', 6, 'G5', 'Sustentação', 'VMO', 0.05),
 
   etapa('prog-fluxo', 'flx', 1, 'G0', 'Kick-off', 'Comitê', 0.05),
-  etapa('prog-fluxo', 'flx', 2, 'D', 'Define', 'Mentor e sponsor', 0.15, ['Charter', 'SIPOC']),
-  etapa('prog-fluxo', 'flx', 3, 'M', 'Measure', 'Mentor e sponsor', 0.2, ['Fluxograma', 'Baseline dos indicadores']),
-  etapa('prog-fluxo', 'flx', 4, 'A', 'Analyze', 'Mentor e sponsor', 0.2, ['Pareto', 'Ishikawa']),
-  etapa('prog-fluxo', 'flx', 5, 'I', 'Improve', 'Mentor e sponsor', 0.25, ['5W2H', 'Matriz de priorização', 'VSM futuro']),
-  etapa('prog-fluxo', 'flx', 6, 'C', 'Control', 'Comitê', 0.1, ['Plano de controle']),
+  etapa('prog-fluxo', 'flx', 2, 'D', 'Define', 'Mentor e sponsor', 0.15),
+  etapa('prog-fluxo', 'flx', 3, 'M', 'Measure', 'Mentor e sponsor', 0.2),
+  etapa('prog-fluxo', 'flx', 4, 'A', 'Analyze', 'Mentor e sponsor', 0.2),
+  etapa('prog-fluxo', 'flx', 5, 'I', 'Improve', 'Mentor e sponsor', 0.25),
+  etapa('prog-fluxo', 'flx', 6, 'C', 'Control', 'Comitê', 0.1),
   etapa('prog-fluxo', 'flx', 7, 'EST', 'Estabilizar', 'VMO', 0.03),
   etapa('prog-fluxo', 'flx', 8, 'COM', 'Comprovar', 'Comitê e Controladoria', 0.02),
   etapa('prog-fluxo', 'flx', 9, 'SUS', 'Sustentar', 'VMO', 0),
 
   etapa('prog-lastro', 'las', 1, 'G0', 'Seleção', 'Comitê', 0.05),
-  etapa('prog-lastro', 'las', 2, 'G1', 'AS-IS', 'Sponsor', 0.25, ['Mapa AS-IS (BPMN)']),
-  etapa('prog-lastro', 'las', 3, 'G2', 'TO-BE', 'Comitê', 0.25, ['Mapa TO-BE (BPMN)', 'POPs']),
-  etapa('prog-lastro', 'las', 4, 'G3', 'Implantação', 'Sponsor', 0.3, ['Plano de implantação', 'Registro de treinamentos']),
-  etapa('prog-lastro', 'las', 5, 'G4', 'Encerramento', 'Comitê', 0.1, ['Termo de encerramento']),
+  etapa('prog-lastro', 'las', 2, 'G1', 'Diagnóstico AS-IS', 'Sponsor', 0.25),
+  etapa('prog-lastro', 'las', 3, 'G2', 'Desenho TO-BE', 'Comitê', 0.25),
+  etapa('prog-lastro', 'las', 4, 'G3', 'Implantação', 'Sponsor', 0.3),
+  etapa('prog-lastro', 'las', 5, 'G4', 'Encerramento', 'Comitê', 0.1),
   etapa('prog-lastro', 'las', 6, 'G5', 'Sustentação', 'VMO', 0.05),
 ];
 
@@ -94,6 +98,8 @@ export const LOOKUPS: Lookup[] = [
   ]),
   ...lista('unidade', ['Corporativo', 'Ageo', 'Ageo Leste', 'Ageo Norte', 'Ageo Novo Remanso', 'S3']),
   ...lista('cargo', ['Coordenador', 'Especialista BB', 'Analista SR', 'Analista PL', 'Analista JR', 'Assistente', 'Diretor']),
+  ...lookupsNovos('tipoKpi'),
+  ...lookupsNovos('tipoDocumento'),
 ];
 
 export const PARAMETROS: Parametro[] = [
@@ -107,6 +113,7 @@ export const PARAMETROS: Parametro[] = [
   { chave: 'capacidade.limiteCoordenador', valor: 1.2 },
   { chave: 'hh.valorPadrao', valor: 75 },
   { chave: 'pendencia.diasSemAtualizacao', valor: 7 },
+  ...PARAMETROS_V2,
 ];
 
 const cargo = (nome: string) => LOOKUPS.find((l) => l.kind === 'cargo' && l.nome === nome)?.id;
@@ -164,7 +171,7 @@ export async function carregarBaseInicial() {
     const etapaInicial = ETAPAS.filter((e) => e.programaId === programaId).sort((a, b) => a.ordem - b.ordem)[0];
     return {
       id: novoId(), codigo: l.code, programaId, nome: l.name, objetivo: l.objective, kpisTexto: l.kpis,
-      liderId: pessoaPorNome(l.leader), sponsorId: pessoaPorNome(l.sponsor), equipeIds: [],
+      liderId: pessoaPorNome(l.leader), sponsorId: pessoaPorNome(l.sponsor), equipe: [],
       statusId: statusId(l.status), aprovacao: 'aprovado', porteId: porte?.id,
       trilha: programaId === 'prog-vetor' ? 'cascata' : undefined,
       papelExcelencia: l.role === 'Mentora' ? 'mentora' : programaId === 'prog-fluxo' ? 'executora' : undefined,
@@ -180,7 +187,7 @@ export async function carregarBaseInicial() {
   carteira.backlog.forEach((b, i) =>
     projetos.push({
       id: novoId(), codigo: `BKL-${String(i + 1).padStart(2, '0')}`, nome: b.name, objetivo: b.objective, kpisTexto: b.kpis,
-      sponsorId: pessoaPorNome(b.sponsor), equipeIds: [], statusId: backlogId, aprovacao: 'aprovado', objetivoIds: [],
+      sponsorId: pessoaPorNome(b.sponsor), equipe: [], statusId: backlogId, aprovacao: 'aprovado', objetivoIds: [],
       criadoPor: gestorId, criadoEm: agora(), atualizadoEm: agora(),
     }),
   );
@@ -195,6 +202,8 @@ export async function carregarBaseInicial() {
     await db.pessoas.bulkAdd(pessoas);
     await db.projetos.bulkAdd(projetos);
     await db.etapasProjeto.bulkAdd(projetos.flatMap(etapasDoProjeto));
+    await db.kpis.bulkAdd(projetos.flatMap(kpisDoTexto));
+    await db.entregaveis.bulkAdd(projetos.filter((p) => p.programaId).flatMap((p) => entregaveisMinimos(p, ETAPAS)));
     await db.auditoria.add({ id: novoId(), em: agora(), pessoaId: gestorId, tabela: '*', registroId: '*', acao: 'importar', detalhe: 'Carga inicial: carteira 2027 (planilha Rev.09)' });
   });
 }

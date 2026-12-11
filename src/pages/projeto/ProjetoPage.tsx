@@ -3,17 +3,23 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { ChevronRight, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useBase, type Base } from '../../data/useBase';
 import { useSessao } from '../../session/sessao';
-import { atualizarProjeto, decidirEntrada, excluirProjeto, reenviarProposta, type DadosProjeto } from '../../data/acoes';
+import { atualizarProjeto, decidirEntrada, excluirKpi, excluirProjeto, reenviarProposta, type DadosProjeto } from '../../data/acoes';
 import { pode } from '../../domain/permissoes';
 import { formatarData, nomePessoa } from '../../domain/rules';
 import type { Projeto } from '../../domain/types';
 import { Abas, avisar, Carregando, Farol, Modal, TagPrograma } from '../../ui/componentes';
 import { FormProjeto, validarProjeto } from './FormProjeto';
+import { EditorKpis } from './EditorKpis';
+import { salvar, useTabela } from '../../data/store';
+import { inicioMedicaoPadrao } from '../../domain/indicadores';
+import type { Kpi } from '../../domain/types';
 import { AbaEtapas } from './AbaEtapas';
 import { AbaCronograma } from './AbaCronograma';
 import { AbaHistorico } from './AbaHistorico';
+import { AbaPainel } from './AbaPainel';
+import { AbaBeneficios } from './AbaBeneficios';
 
-type Aba = 'geral' | 'etapas' | 'cronograma' | 'subprojetos' | 'historico';
+type Aba = 'painel' | 'geral' | 'etapas' | 'cronograma' | 'beneficios' | 'subprojetos' | 'historico';
 
 export function ProjetoPage() {
   const { id } = useParams();
@@ -27,7 +33,7 @@ export function ProjetoPage() {
 function Ficha({ base, projeto }: { base: Base; projeto: Projeto }) {
   const { usuario } = useSessao();
   const navigate = useNavigate();
-  const [aba, setAba] = useState<Aba>('geral');
+  const [aba, setAba] = useState<Aba>(projeto.aprovacao === 'aprovado' ? 'painel' : 'geral');
   const programa = base.programa(projeto.programaId);
   const pai = base.projetos.find((p) => p.id === projeto.paiId);
   const subprojetos = base.projetos.filter((p) => p.paiId === projeto.id);
@@ -38,9 +44,11 @@ function Ficha({ base, projeto }: { base: Base; projeto: Projeto }) {
 
   const abas: [Aba, string][] = aprovado
     ? [
-        ['geral', 'Visão geral'],
-        ['etapas', 'Etapas'],
+        ['painel', 'Painel'],
+        ['geral', 'Ficha'],
+        ['etapas', 'Etapas e entregáveis'],
         ['cronograma', 'Cronograma'],
+        ['beneficios', 'Benefícios'],
         ['subprojetos', `Subprojetos${subprojetos.length ? ` (${subprojetos.length})` : ''}`],
         ['historico', 'Histórico'],
       ]
@@ -51,7 +59,7 @@ function Ficha({ base, projeto }: { base: Base; projeto: Projeto }) {
 
   return (
     <>
-      <div className="topo-trilha" style={{ display: 'flex', gap: 6, alignItems: 'center', color: 'var(--grey)', fontSize: 13, marginBottom: 10 }}>
+      <div className="trilha">
         <Link to="/portfolio">Portfólio</Link>
         {programa && (
           <>
@@ -95,6 +103,8 @@ function Ficha({ base, projeto }: { base: Base; projeto: Projeto }) {
 
       <Abas abas={abas} ativa={aba} onChange={setAba} />
 
+      {aba === 'painel' && <AbaPainel base={base} projeto={projeto} />}
+      {aba === 'beneficios' && <AbaBeneficios base={base} projeto={projeto} podeEditar={podeEditar} />}
       {aba === 'geral' && <AbaGeral base={base} projeto={projeto} podeEditar={podeEditar || pode.editarProposta(usuario, projeto)} />}
       {aba === 'etapas' && <AbaEtapas base={base} projeto={projeto} />}
       {aba === 'cronograma' && <AbaCronograma base={base} projeto={projeto} podeEditar={podeEditar} />}
@@ -288,6 +298,10 @@ function AbaGeral({ base, projeto, podeEditar }: { base: Base; projeto: Projeto;
           programaFixo={!!projeto.paiId}
           erros={erros}
         />
+        <div className="secao">
+          <div className="rotulo" style={{ marginBottom: 10 }}>KPIs do projeto</div>
+          <KpisDoProjeto base={base} projeto={projeto} podeEditar={podeEditar} />
+        </div>
       </div>
       {confirmaExcluir && (
         <Modal
@@ -299,8 +313,7 @@ function AbaGeral({ base, projeto, podeEditar }: { base: Base; projeto: Projeto;
                 Cancelar
               </button>
               <button
-                className="btn prim"
-                style={{ background: '#c2412a', borderColor: '#c2412a' }}
+                className="btn perigo-cheio"
                 onClick={async () => {
                   try {
                     if (usuario) await excluirProjeto(projeto, usuario);
@@ -321,5 +334,21 @@ function AbaGeral({ base, projeto, podeEditar }: { base: Base; projeto: Projeto;
         </Modal>
       )}
     </div>
+  );
+}
+
+function KpisDoProjeto({ base, projeto, podeEditar }: { base: Base; projeto: Projeto; podeEditar: boolean }) {
+  const { usuario } = useSessao();
+  const kpis = (useTabela<Kpi>('kpis') ?? []).filter((k) => k.projetoId === projeto.id);
+  return (
+    <EditorKpis
+      base={base}
+      kpis={kpis}
+      codigoProjeto={projeto.codigo}
+      inicioPadrao={inicioMedicaoPadrao(base.etapasDe(projeto), projeto.fimPlanejado)}
+      somenteLeitura={!podeEditar}
+      onSalvar={(k) => usuario && salvar('kpis', { ...k, projetoId: projeto.id }, usuario.id, kpis.some((x) => x.id === k.id) ? 'alterar' : 'criar', k.codigo)}
+      onExcluir={(k) => usuario && excluirKpi(k.id, usuario)}
+    />
   );
 }

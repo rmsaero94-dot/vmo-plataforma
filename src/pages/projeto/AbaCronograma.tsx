@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import type { Base } from '../../data/useBase';
 import { useSessao } from '../../session/sessao';
 import { excluir, novoId, salvar, useTabela } from '../../data/store';
-import { hoje, somarDias } from '../../domain/rules';
+import { formatarData, hoje, somarDias } from '../../domain/rules';
 import type { Projeto, SituacaoTarefa, Tarefa } from '../../domain/types';
 import { Gantt } from '../../ui/Gantt';
 import type { LinhaGantt } from '../../ui/GanttView';
@@ -19,8 +19,12 @@ export function AbaCronograma({ base, projeto, podeEditar }: { base: Base; proje
   const { usuario } = useSessao();
   const todas = useTabela<Tarefa>('tarefas');
   const [visao, setVisao] = useState<'tabela' | 'gantt'>('tabela');
-  const tarefas = (todas ?? []).filter((t) => t.projetoId === projeto.id).sort((a, b) => a.ordem - b.ordem || a.inicio.localeCompare(b.inicio));
   const etapas = base.etapasDe(projeto);
+  const ordemEtapa = new Map(etapas.map((e, i) => [e.etapaId, i]));
+  const posEtapa = (t: Tarefa) => (t.etapaId && ordemEtapa.has(t.etapaId) ? ordemEtapa.get(t.etapaId)! : 999);
+  const tarefas = (todas ?? [])
+    .filter((t) => t.projetoId === projeto.id)
+    .sort((a, b) => posEtapa(a) - posEtapa(b) || a.inicio.localeCompare(b.inicio) || a.ordem - b.ordem);
   const pessoas = base.pessoas.filter((p) => p.ativo && p.perfil !== 'sponsor');
   const hj = hoje();
 
@@ -29,6 +33,8 @@ export function AbaCronograma({ base, projeto, podeEditar }: { base: Base; proje
     const nova = { ...t, ...mudanca };
     if (mudanca.situacao === 'concluida') nova.progresso = 100;
     if (mudanca.progresso === 100) nova.situacao = 'concluida';
+    if (nova.situacao === 'concluida') nova.concluidaEm = t.concluidaEm ?? hj;
+    else delete nova.concluidaEm;
     if (nova.fim < nova.inicio) nova.fim = nova.inicio;
     salvar('tarefas', nova, usuario.id);
   };
@@ -111,10 +117,18 @@ export function AbaCronograma({ base, projeto, podeEditar }: { base: Base; proje
               </tr>
             </thead>
             <tbody>
-              {tarefas.map((t) => {
+              {tarefas.map((t, i) => {
+                const novoGrupo = i === 0 || posEtapa(tarefas[i - 1]) !== posEtapa(t);
+                const ep = etapas.find((e) => e.etapaId === t.etapaId);
                 const atrasada = t.situacao !== 'concluida' && t.situacao !== 'cancelada' && t.fim < hj;
                 return (
-                  <tr key={t.id}>
+                  <Fragment key={t.id}>
+                  {novoGrupo && (
+                    <tr className="grupo">
+                      <td colSpan={9}>{ep ? `${ep.etapa.codigo} · ${ep.etapa.nome} · gate ${formatarData(ep.fimPlanejado)}` : 'Sem etapa'}</td>
+                    </tr>
+                  )}
+                  <tr>
                     <td>
                       <input defaultValue={t.nome} disabled={!podeEditar} onBlur={(e) => e.target.value.trim() !== t.nome && gravar(t, { nome: e.target.value.trim() || t.nome })} />
                     </td>
@@ -147,7 +161,7 @@ export function AbaCronograma({ base, projeto, podeEditar }: { base: Base; proje
                         value={t.fim}
                         disabled={!podeEditar}
                         onChange={(e) => e.target.value && gravar(t, { fim: e.target.value })}
-                        style={atrasada ? { color: '#a3321b', fontWeight: 600 } : undefined}
+                        style={atrasada ? { color: 'var(--bad-txt)', fontWeight: 600 } : undefined}
                       />
                     </td>
                     <td style={{ width: 70 }}>
@@ -186,6 +200,7 @@ export function AbaCronograma({ base, projeto, podeEditar }: { base: Base; proje
                       )}
                     </td>
                   </tr>
+                  </Fragment>
                 );
               })}
               {!tarefas.length && (

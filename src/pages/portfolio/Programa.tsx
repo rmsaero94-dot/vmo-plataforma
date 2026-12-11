@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { Plus } from 'lucide-react';
 import { useBase } from '../../data/useBase';
@@ -5,12 +6,17 @@ import { useSessao } from '../../session/sessao';
 import { pode } from '../../domain/permissoes';
 import { Carregando, LOGOS } from '../../ui/componentes';
 import { ListaProjetos } from './ListaProjetos';
+import { useIndicadores } from '../../data/useIndicadores';
+import { Carteira } from '../dashboard/Carteira';
+import { Analitico } from '../dashboard/Analitico';
 
 export function Programa() {
   const { id } = useParams();
   const base = useBase();
   const { usuario } = useSessao();
-  if (!base) return <Carregando />;
+  const ind = useIndicadores(base);
+  const [visao, setVisao] = useState<'painel' | 'analitico' | 'projetos'>('painel');
+  if (!base || !ind) return <Carregando />;
   const programa = base.programa(id);
   if (!programa) return <div className="vazio">Programa não encontrado.</div>;
 
@@ -38,7 +44,19 @@ export function Programa() {
         </div>
       </section>
       <div className="cabecalho">
-        <h2>Projetos</h2>
+        <div className="segmentado">
+          {(
+            [
+              ['painel', 'Painel'],
+              ['analitico', 'Analítico'],
+              ['projetos', 'Projetos'],
+            ] as const
+          ).map(([v, r]) => (
+            <button key={v} className={visao === v ? 'ativa' : ''} onClick={() => setVisao(v)}>
+              {r}
+            </button>
+          ))}
+        </div>
         <div className="acoes">
           {pode.criarProjeto(usuario) && (
             <Link className="btn prim" to={`/novo?programa=${programa.id}`}>
@@ -47,7 +65,9 @@ export function Programa() {
           )}
         </div>
       </div>
-      <ListaProjetos base={base} programaId={programa.id} agrupar={false} />
+      {visao === 'painel' && <Carteira base={base} ind={ind} projetos={doPrograma} programa={programa} />}
+      {visao === 'analitico' && <Analitico base={base} ind={ind} projetos={doPrograma} />}
+      {visao === 'projetos' && <ListaProjetos base={base} programaId={programa.id} agrupar={false} />}
     </>
   );
 }
