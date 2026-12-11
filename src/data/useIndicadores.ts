@@ -2,15 +2,22 @@ import { useMemo } from 'react';
 import { useTabela } from './store';
 import type { Base } from './useBase';
 import { resumoProjeto, type ResumoProjeto } from '../domain/indicadores';
-import type { Entregavel, Kpi, Medicao, Parametro, Projeto, Tarefa } from '../domain/types';
+import { horasPrevistas, resumoCusto, type ResumoCusto } from '../domain/custos';
+import { hoje } from '../domain/rules';
+import type { Apontamento, CustoArea, CustoDireto, Entregavel, Kpi, Medicao, Parametro, Projeto, Tarefa } from '../domain/types';
 
 export interface Indicadores {
   tarefas: Tarefa[];
   kpis: Kpi[];
   medicoes: Medicao[];
   entregaveis: Entregavel[];
+  apontamentos: Apontamento[];
+  custos: CustoDireto[];
+  custosArea: CustoArea[];
   parametro: (chave: string, padrao: number) => number;
   resumo: (p: Projeto) => ResumoProjeto;
+  custo: (p: Projeto) => ResumoCusto;
+  valorHora: (pessoaId?: string) => number;
 }
 
 /** Tabelas de execução (tarefas, KPIs, medições, entregáveis) e o resumo calculado de cada projeto. */
@@ -20,9 +27,12 @@ export function useIndicadores(base: Base | undefined): Indicadores | undefined 
   const medicoes = useTabela<Medicao>('medicoes');
   const entregaveis = useTabela<Entregavel>('entregaveis');
   const parametros = useTabela<Parametro>('parametros');
+  const apontamentos = useTabela<Apontamento>('apontamentos');
+  const custos = useTabela<CustoDireto>('custos');
+  const custosArea = useTabela<CustoArea>('custosArea');
 
   return useMemo(() => {
-    if (!base || !tarefas || !kpis || !medicoes || !entregaveis || !parametros) return undefined;
+    if (!base || !tarefas || !kpis || !medicoes || !entregaveis || !parametros || !apontamentos || !custos || !custosArea) return undefined;
     const agrupar = <T,>(xs: T[], chave: (x: T) => string) => {
       const m = new Map<string, T[]>();
       xs.forEach((x) => m.set(chave(x), [...(m.get(chave(x)) ?? []), x]));
@@ -34,12 +44,39 @@ export function useIndicadores(base: Base | undefined): Indicadores | undefined 
     const epPorProj = agrupar(base.etapasProjeto, (e) => e.projetoId);
     const tiposKpi = base.lista('tipoKpi');
     const cache = new Map<string, ResumoProjeto>();
+    const cacheCusto = new Map<string, ResumoCusto>();
+    const parametro = (chave: string, padrao: number) => Number(parametros.find((p) => p.chave === chave)?.valor ?? padrao);
+    const hhPadrao = parametro('hh.valorPadrao', 75);
+    const valorHora = (pessoaId?: string) => base.pessoa(pessoaId)?.valorHora ?? hhPadrao;
+    const aPorProj = agrupar(apontamentos, (a) => a.projetoId);
+    const cPorProj = agrupar(custos, (c) => c.projetoId);
+    const ref = hoje();
     return {
       tarefas,
       kpis,
       medicoes,
       entregaveis,
-      parametro: (chave, padrao) => Number(parametros.find((p) => p.chave === chave)?.valor ?? padrao),
+      apontamentos,
+      custos,
+      custosArea,
+      parametro,
+      valorHora,
+      custo: (p) => {
+        let r = cacheCusto.get(p.id);
+        if (!r) {
+          r = resumoCusto({
+            projeto: p,
+            horasPrevistas: horasPrevistas(p, base.portes.find((x) => x.id === p.porteId), base.pessoa(p.liderId)),
+            apontamentos: aPorProj.get(p.id) ?? [],
+            custos: cPorProj.get(p.id) ?? [],
+            valorHora,
+            valorHoraLider: valorHora(p.liderId),
+            ref,
+          });
+          cacheCusto.set(p.id, r);
+        }
+        return r;
+      },
       resumo: (p) => {
         let r = cache.get(p.id);
         if (!r) {
@@ -58,5 +95,5 @@ export function useIndicadores(base: Base | undefined): Indicadores | undefined 
         return r;
       },
     };
-  }, [base, tarefas, kpis, medicoes, entregaveis, parametros]);
+  }, [base, tarefas, kpis, medicoes, entregaveis, parametros, apontamentos, custos, custosArea]);
 }

@@ -7,7 +7,7 @@ import type { Projeto } from '../../domain/types';
 import { Farol, TagPrograma } from '../../ui/componentes';
 import { moedaCurta, pct } from '../../ui/KpiCard';
 
-type Coluna = 'codigo' | 'fim' | 'real' | 'desvio' | 'beneficio';
+type Coluna = 'codigo' | 'fim' | 'real' | 'desvio' | 'beneficio' | 'horas';
 
 /** Painel analítico: uma linha por projeto com os números de execução, ordenável. */
 export function Analitico({ base, ind, projetos }: { base: Base; ind: Indicadores; projetos: Projeto[] }) {
@@ -15,13 +15,14 @@ export function Analitico({ base, ind, projetos }: { base: Base; ind: Indicadore
   const [ordem, setOrdem] = useState<{ col: Coluna; desc: boolean }>({ col: 'codigo', desc: false });
   const linhas = projetos
     .filter((p) => p.aprovacao === 'aprovado' && ['ativo', 'finalizado'].includes(base.categoria(p) ?? ''))
-    .map((p) => ({ p, r: ind.resumo(p) }));
-  const valor = ({ p, r }: (typeof linhas)[number]): string | number => {
+    .map((p) => ({ p, r: ind.resumo(p), c: ind.custo(p) }));
+  const valor = ({ p, r, c }: (typeof linhas)[number]): string | number => {
     switch (ordem.col) {
       case 'fim': return p.fimPlanejado ?? '';
       case 'real': return r.avancoReal;
       case 'desvio': return r.avancoPrevisto - r.avancoReal;
       case 'beneficio': return r.beneficioRealizado;
+      case 'horas': return c.horasPrevistas ? c.horasApontadas / c.horasPrevistas : 0;
       default: return p.codigo;
     }
   };
@@ -53,12 +54,15 @@ export function Analitico({ base, ind, projetos }: { base: Base; ind: Indicadore
             {th('desvio', 'Desvio', true)}
             <th className="direita">Gates no prazo</th>
             <th className="direita">Entregáveis</th>
+            {th('horas', 'Horas', true)}
+            <th className="direita">Custo direto</th>
             {th('beneficio', 'Benefício', true)}
-            <th>Farol</th>
+            <th>Prazo</th>
+            <th>Custo</th>
           </tr>
         </thead>
         <tbody>
-          {linhas.map(({ p, r }) => {
+          {linhas.map(({ p, r, c }) => {
             const desvio = r.avancoPrevisto - r.avancoReal;
             return (
               <tr key={p.id} className="clicavel" onClick={() => navigate(`/projeto/${p.id}`)}>
@@ -80,16 +84,21 @@ export function Analitico({ base, ind, projetos }: { base: Base; ind: Indicadore
                 <td className="num direita">
                   {r.entregaveisProntos}/{r.entregaveisTotal}
                 </td>
+                <td className="num direita">{c.horasPrevistas ? `${Math.round(c.horasApontadas)}/${Math.round(c.horasPrevistas)} h` : '—'}</td>
+                <td className="num direita">{c.diretoOrcado || c.diretoRealizado ? `${moedaCurta(c.diretoRealizado)} / ${moedaCurta(c.diretoOrcado)}` : '—'}</td>
                 <td className="num direita">{r.beneficioMeta || r.beneficioRealizado ? `${moedaCurta(r.beneficioRealizado)} / ${moedaCurta(r.beneficioMeta)}` : '—'}</td>
                 <td>
                   <Farol valor={base.farol(p)} />
+                </td>
+                <td>
+                  <Farol valor={c.farol} />
                 </td>
               </tr>
             );
           })}
           {!linhas.length && (
             <tr>
-              <td colSpan={12} className="vazio">
+              <td colSpan={15} className="vazio">
                 Nenhum projeto no filtro.
               </td>
             </tr>

@@ -16,7 +16,8 @@ export type LookupKind =
   | 'artefato'
   | 'cargo'
   | 'tipoKpi'
-  | 'tipoDocumento';
+  | 'tipoDocumento'
+  | 'categoriaCusto';
 
 export type StatusCategoria = 'backlog' | 'ativo' | 'finalizado' | 'cancelado';
 
@@ -87,6 +88,10 @@ export interface Pessoa {
   substitutoId?: ID;
   /** R$/h. Visível só ao perfil Gestor. */
   valorHora?: number;
+  /** Multiplica as horas do porte quando a pessoa lidera (maturidade). Padrão 1. */
+  fatorLideranca?: number;
+  /** Ocupação máxima aceitável (1 = 100%). Padrão: parâmetro de sobrecarga. */
+  limiteCarga?: number;
   ativo: boolean;
 }
 
@@ -131,6 +136,10 @@ export interface Projeto {
   fimPlanejado?: ISODate;
   inicioReal?: ISODate;
   fimReal?: ISODate;
+  /** Horas previstas do líder. Vazio = horas do porte × fator de liderança do líder. */
+  horasPrevistas?: number;
+  /** Orçamento de custos diretos (compras, serviços), em R$. */
+  orcamentoDireto?: number;
   observacoes?: string;
   criadoPor: ID;
   criadoEm: string;
@@ -229,6 +238,46 @@ export interface Revisao {
   arquivo?: Blob;
 }
 
+/** Horas apontadas pelo líder no projeto. */
+export interface Apontamento {
+  id: ID;
+  projetoId: ID;
+  pessoaId: ID;
+  data: ISODate;
+  horas: number;
+  descricao?: string;
+}
+
+/** Custo direto realizado do projeto (compra, serviço etc.). */
+export interface CustoDireto {
+  id: ID;
+  projetoId: ID;
+  data: ISODate;
+  categoriaId?: ID;
+  descricao: string;
+  fornecedor?: string;
+  valor: number;
+}
+
+/** Custo mensal da área (VMO). Visível só ao gestor; é o denominador do ROI. */
+export interface CustoArea {
+  id: ID;
+  mes: string; // AAAA-MM
+  descricao: string;
+  valor: number;
+}
+
+/** Atividade fora de projetos que consome capacidade (gestão, ritos, owners, capacitação). */
+export interface Atividade {
+  id: ID;
+  pessoaId: ID;
+  nome: string;
+  frente?: string;
+  horasMes: number;
+  inicio: string; // AAAA-MM
+  fim: string; // AAAA-MM
+}
+
 export interface Parametro {
   chave: string;
   valor: number | string;
@@ -257,6 +306,10 @@ export const TABELAS = [
   'medicoes',
   'entregaveis',
   'revisoes',
+  'apontamentos',
+  'custos',
+  'custosArea',
+  'atividades',
   'parametros',
   'auditoria',
 ] as const;

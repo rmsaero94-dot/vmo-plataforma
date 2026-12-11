@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router';
-import { BarChart3, CheckSquare, Database, FolderKanban, Home, Menu, Monitor, Moon, SlidersHorizontal, Sun, X } from 'lucide-react';
+import { BarChart3, CheckSquare, Gauge, Database, FolderKanban, Home, Menu, Monitor, Moon, SlidersHorizontal, Sun, X } from 'lucide-react';
 import vmo from '../assets/brand/vmo.png';
 import { useSessao } from '../session/sessao';
 import { useTema, type PreferenciaTema } from '../session/tema';
@@ -60,6 +60,9 @@ export function Layout() {
               <NavLink to="/aprovacoes">
                 <CheckSquare {...ic} /> Aprovações
                 {aguardando > 0 && <span className="badge">{aguardando}</span>}
+              </NavLink>
+              <NavLink to="/capacidade">
+                <Gauge {...ic} /> Capacidade e custos
               </NavLink>
               <NavLink to="/cadastros">
                 <SlidersHorizontal {...ic} /> Cadastros

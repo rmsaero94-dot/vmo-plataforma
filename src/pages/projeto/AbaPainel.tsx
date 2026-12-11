@@ -50,7 +50,8 @@ export function AbaPainel({ base, projeto }: { base: Base; projeto: Projeto }) {
   const farolEntregas: TFarol = r.gatesDevidos ? farolDesvio(1 - r.gatesNoPrazo / r.gatesDevidos) : 'cinza';
   const farolBenef: TFarol = r.atingimentoMedio === undefined ? 'cinza' : r.atingimentoMedio >= 0.9 ? 'verde' : r.atingimentoMedio >= 0.7 ? 'amarelo' : 'vermelho';
   const ordem: TFarol[] = ['vermelho', 'amarelo', 'verde', 'cinza'];
-  const geral = ordem.find((f) => [farolPrazo, farolFisico, farolEntregas, farolBenef].includes(f)) ?? 'cinza';
+  const c = ind.custo(projeto);
+  const geral = ordem.find((f) => [farolPrazo, farolFisico, farolEntregas, farolBenef, c.farol].includes(f)) ?? 'cinza';
   const estado = (f: TFarol) => (f === 'verde' ? 'ok' : f === 'amarelo' ? 'warn' : f === 'vermelho' ? 'bad' : undefined);
 
   const { grid, eixo, tinta } = eixos();
@@ -95,7 +96,11 @@ export function AbaPainel({ base, projeto }: { base: Base; projeto: Projeto }) {
         <Dimensao rotulo="Prazo (gates)" farol={farolPrazo} det={`${r.gatesNoPrazo} de ${r.gatesDevidos} gates devidos no prazo`} />
         <Dimensao rotulo="Avanço físico" farol={farolFisico} det={r.tarefasTotal ? `Real ${pct(r.avancoReal)} · previsto ${pct(r.avancoPrevisto)}` : 'Sem tarefas no cronograma'} />
         <Dimensao rotulo="Benefícios" farol={farolBenef} det={r.atingimentoMedio === undefined ? 'Sem medições' : `Atingimento médio ${pct(r.atingimentoMedio)}`} />
-        <Dimensao rotulo="Custo" farol="cinza" det="Entra com o módulo de custos" />
+        <Dimensao
+          rotulo="Custo e horas"
+          farol={c.farol}
+          det={c.desvio === undefined ? 'Sem horas ou custos lançados' : `Consumo ${c.desvio > 0 ? '+' : ''}${Math.round(c.desvio * 100)} p.p. x prazo`}
+        />
       </div>
 
       <div className="grade c5">

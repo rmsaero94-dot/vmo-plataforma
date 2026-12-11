@@ -124,7 +124,7 @@ export async function reenviarProposta(p: Projeto, autor: Pessoa) {
 export async function excluirProjeto(p: Projeto, autor: Pessoa) {
   const subs = await db.projetos.where('paiId').equals(p.id).count();
   if (subs) throw new Error('Exclua ou mova os subprojetos antes.');
-  await db.transaction('rw', [db.projetos, db.etapasProjeto, db.tarefas, db.auditoria, db.kpis, db.medicoes, db.entregaveis, db.revisoes], async () => {
+  await db.transaction('rw', [db.projetos, db.etapasProjeto, db.tarefas, db.auditoria, db.kpis, db.medicoes, db.entregaveis, db.revisoes, db.apontamentos, db.custos], async () => {
     const kpiIds = (await db.kpis.where('projetoId').equals(p.id).toArray()).map((k) => k.id);
     const entIds = (await db.entregaveis.where('projetoId').equals(p.id).toArray()).map((e) => e.id);
     await db.medicoes.where('kpiId').anyOf(kpiIds).delete();
@@ -133,6 +133,8 @@ export async function excluirProjeto(p: Projeto, autor: Pessoa) {
     await db.entregaveis.where('projetoId').equals(p.id).delete();
     await db.etapasProjeto.where('projetoId').equals(p.id).delete();
     await db.tarefas.where('projetoId').equals(p.id).delete();
+    await db.apontamentos.where('projetoId').equals(p.id).delete();
+    await db.custos.where('projetoId').equals(p.id).delete();
     await db.projetos.delete(p.id);
     await db.auditoria.add({ id: novoId(), em: agora(), pessoaId: autor.id, tabela: 'projetos', registroId: p.id, acao: 'excluir', detalhe: `${p.codigo} ${p.nome}` });
   });

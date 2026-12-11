@@ -18,8 +18,9 @@ import { AbaCronograma } from './AbaCronograma';
 import { AbaHistorico } from './AbaHistorico';
 import { AbaPainel } from './AbaPainel';
 import { AbaBeneficios } from './AbaBeneficios';
+import { AbaCustos } from './AbaCustos';
 
-type Aba = 'painel' | 'geral' | 'etapas' | 'cronograma' | 'beneficios' | 'subprojetos' | 'historico';
+type Aba = 'painel' | 'geral' | 'etapas' | 'cronograma' | 'custos' | 'beneficios' | 'subprojetos' | 'historico';
 
 export function ProjetoPage() {
   const { id } = useParams();
@@ -48,6 +49,7 @@ function Ficha({ base, projeto }: { base: Base; projeto: Projeto }) {
         ['geral', 'Ficha'],
         ['etapas', 'Etapas e entregáveis'],
         ['cronograma', 'Cronograma'],
+        ['custos', 'Custos e horas'],
         ['beneficios', 'Benefícios'],
         ['subprojetos', `Subprojetos${subprojetos.length ? ` (${subprojetos.length})` : ''}`],
         ['historico', 'Histórico'],
@@ -104,6 +106,7 @@ function Ficha({ base, projeto }: { base: Base; projeto: Projeto }) {
       <Abas abas={abas} ativa={aba} onChange={setAba} />
 
       {aba === 'painel' && <AbaPainel base={base} projeto={projeto} />}
+      {aba === 'custos' && <AbaCustos base={base} projeto={projeto} />}
       {aba === 'beneficios' && <AbaBeneficios base={base} projeto={projeto} podeEditar={podeEditar} />}
       {aba === 'geral' && <AbaGeral base={base} projeto={projeto} podeEditar={podeEditar || pode.editarProposta(usuario, projeto)} />}
       {aba === 'etapas' && <AbaEtapas base={base} projeto={projeto} />}

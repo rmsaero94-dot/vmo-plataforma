@@ -6,6 +6,7 @@ import { db } from './db';
 import { novoId } from './store';
 import { entregaveisMinimos, kpisDoTexto, lookupsNovos } from './geradores';
 import { PARAMETROS_V2 } from './migracoes';
+import { atividadesIniciais, CATEGORIAS_CUSTO, FATORES, PARAMETROS_V3 } from './capacidade-inicial';
 import { gerarDatasEtapas, porteMaisProximo } from '../domain/rules';
 import type { Etapa, EtapaProjeto, Lookup, Parametro, Pessoa, Porte, Programa, Projeto } from '../domain/types';
 
@@ -100,6 +101,7 @@ export const LOOKUPS: Lookup[] = [
   ...lista('cargo', ['Coordenador', 'Especialista BB', 'Analista SR', 'Analista PL', 'Analista JR', 'Assistente', 'Diretor']),
   ...lookupsNovos('tipoKpi'),
   ...lookupsNovos('tipoDocumento'),
+  ...CATEGORIAS_CUSTO,
 ];
 
 export const PARAMETROS: Parametro[] = [
@@ -114,6 +116,7 @@ export const PARAMETROS: Parametro[] = [
   { chave: 'hh.valorPadrao', valor: 75 },
   { chave: 'pendencia.diasSemAtualizacao', valor: 7 },
   ...PARAMETROS_V2,
+  ...PARAMETROS_V3,
 ];
 
 const cargo = (nome: string) => LOOKUPS.find((l) => l.kind === 'cargo' && l.nome === nome)?.id;
@@ -129,7 +132,7 @@ const EQUIPE: [string, string, Pessoa['perfil'], boolean?][] = [
 
 function pessoasIniciais(): Pessoa[] {
   const equipe: Pessoa[] = EQUIPE.map(([nome, c, perfil, placeholder]) => ({
-    id: novoId(), nome, cargoId: cargo(c), perfil, equipeVmo: true, placeholder: !!placeholder, ativo: true,
+    id: novoId(), nome, cargoId: cargo(c), perfil, equipeVmo: true, placeholder: !!placeholder, ativo: true, fatorLideranca: FATORES[nome],
   }));
   const linhas: Linha[] = [...carteira.vetor, ...carteira.fluxo, ...carteira.lastro, ...carteira.backlog.map((b) => ({ ...b, code: '' }))];
   const sponsors = [...new Set(linhas.map((l) => l.sponsor).filter(Boolean))].sort();
@@ -176,7 +179,7 @@ export async function carregarBaseInicial() {
       trilha: programaId === 'prog-vetor' ? 'cascata' : undefined,
       papelExcelencia: l.role === 'Mentora' ? 'mentora' : programaId === 'prog-fluxo' ? 'executora' : undefined,
       objetivoIds: [], etapaAtualId: etapaInicial?.id,
-      inicioPlanejado: l.start, fimPlanejado: l.end,
+      inicioPlanejado: l.start, fimPlanejado: l.end, horasPrevistas: horas[l.code],
       criadoPor: gestorId, criadoEm: agora(), atualizadoEm: agora(),
     };
   };
@@ -204,6 +207,7 @@ export async function carregarBaseInicial() {
     await db.etapasProjeto.bulkAdd(projetos.flatMap(etapasDoProjeto));
     await db.kpis.bulkAdd(projetos.flatMap(kpisDoTexto));
     await db.entregaveis.bulkAdd(projetos.filter((p) => p.programaId).flatMap((p) => entregaveisMinimos(p, ETAPAS)));
+    await db.atividades.bulkAdd(atividadesIniciais(pessoas));
     await db.auditoria.add({ id: novoId(), em: agora(), pessoaId: gestorId, tabela: '*', registroId: '*', acao: 'importar', detalhe: 'Carga inicial: carteira 2027 (planilha Rev.09)' });
   });
 }

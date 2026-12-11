@@ -1,0 +1,312 @@
+import { useMemo } from 'react';
+import { Plus, Trash2 } from 'lucide-react';
+import type { EChartsOption } from 'echarts';
+import type { Base } from '../../data/useBase';
+import { useIndicadores } from '../../data/useIndicadores';
+import { useSessao } from '../../session/sessao';
+import { atualizarProjeto } from '../../data/acoes';
+import { excluir, novoId, salvar } from '../../data/store';
+import { pode } from '../../domain/permissoes';
+import { distribuirPorMes, horasPrevistas } from '../../domain/custos';
+import { formatarData, formatarMoeda, hoje } from '../../domain/rules';
+import type { Apontamento, CustoDireto, Projeto } from '../../domain/types';
+import { avisar, Carregando, Farol } from '../../ui/componentes';
+import { CORES, eixos, Grafico } from '../../ui/Grafico';
+import { KpiCard, moedaCurta, pct } from '../../ui/KpiCard';
+import { rotuloMes } from './AbaBeneficios';
+
+const h = (v: number) => `${v.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} h`;
+const numero = (t: string) => Number(t.replace(/\./g, '').replace(',', '.'));
+
+export function AbaCustos({ base, projeto }: { base: Base; projeto: Projeto }) {
+  const { usuario } = useSessao();
+  const ind = useIndicadores(base);
+  const gestor = pode.verDadosSensiveis(usuario);
+  const podeApontar = gestor || (usuario?.id === projeto.liderId && projeto.aprovacao === 'aprovado');
+  const apontamentos = useMemo(() => (ind?.apontamentos ?? []).filter((a) => a.projetoId === projeto.id).sort((a, b) => b.data.localeCompare(a.data)), [ind, projeto.id]);
+  const custos = useMemo(() => (ind?.custos ?? []).filter((c) => c.projetoId === projeto.id).sort((a, b) => b.data.localeCompare(a.data)), [ind, projeto.id]);
+  const padraoHoras = horasPrevistas({ ...projeto, horasPrevistas: undefined }, base.portes.find((x) => x.id === projeto.porteId), base.pessoa(projeto.liderId));
+
+  const graficos = useMemo(() => {
+    if (!ind || !projeto.inicioPlanejado || !projeto.fimPlanejado) return undefined;
+    const r = ind.custo(projeto);
+    const plano = distribuirPorMes(r.horasPrevistas, projeto.inicioPlanejado, projeto.fimPlanejado);
+    const meses = [...new Set([...plano.keys(), ...apontamentos.map((a) => a.data.slice(0, 7)), ...custos.map((c) => c.data.slice(0, 7))])].sort();
+    const { grid, eixo, tinta } = eixos();
+    const porMes = (xs: { data: string }[], v: (x: never) => number) => meses.map((m) => xs.filter((x) => x.data.startsWith(m)).reduce((a, x) => a + v(x as never), 0));
+    let acH = 0;
+    let acP = 0;
+    const hor: EChartsOption = {
+      grid: { ...grid, top: 34 },
+      tooltip: { trigger: 'axis' },
+      legend: { right: 0, top: 0, textStyle: { color: tinta } },
+      xAxis: { type: 'category', data: meses.map(rotuloMes), ...eixo, splitLine: { show: false } },
+      yAxis: { type: 'value', ...eixo },
+      series: [
+        { type: 'bar', name: 'Apontadas', barMaxWidth: 18, itemStyle: { color: CORES.verde, borderRadius: [3, 3, 0, 0] }, data: porMes(apontamentos, (a: Apontamento) => a.horas) },
+        { type: 'line', name: 'Previstas', step: 'middle', showSymbol: false, lineStyle: { color: CORES.cinza, type: 'dashed', width: 2 }, itemStyle: { color: CORES.cinza }, data: meses.map((m) => Math.round((plano.get(m) ?? 0) * 10) / 10) },
+      ],
+    };
+    const acumulado = porMes(custos, (c: CustoDireto) => c.valor).map((v, i) => (meses[i] <= hoje().slice(0, 7) ? (acH += v) : null));
+    const previstoAc = meses.map((m) => (acP += (r.diretoOrcado * (plano.get(m) ?? 0)) / (r.horasPrevistas || 1)));
+    const din: EChartsOption = {
+      grid: { ...grid, top: 34 },
+      tooltip: { trigger: 'axis', valueFormatter: (v) => (v == null ? '—' : moedaCurta(Number(v))) },
+      legend: { right: 0, top: 0, textStyle: { color: tinta } },
+      xAxis: { type: 'category', data: meses.map(rotuloMes), boundaryGap: false, ...eixo, splitLine: { show: false } },
+      yAxis: { type: 'value', ...eixo, axisLabel: { ...eixo.axisLabel, formatter: (v: number) => moedaCurta(v).replace('R$ ', '') } },
+      series: [
+        { type: 'line', name: 'Realizado', smooth: true, symbolSize: 6, lineStyle: { color: CORES.verde, width: 3 }, itemStyle: { color: CORES.verde }, areaStyle: { color: 'rgba(21,125,60,0.12)' }, data: acumulado },
+        ...(r.diretoOrcado ? [{ type: 'line' as const, name: 'Orçado (ritmo do prazo)', smooth: true, showSymbol: false, lineStyle: { color: CORES.cinza, type: 'dashed' as const, width: 2 }, itemStyle: { color: CORES.cinza }, data: previstoAc }] : []),
+      ],
+    };
+    return { hor, din };
+  }, [ind, projeto, apontamentos, custos]);
+
+  if (!ind) return <Carregando />;
+  const r = ind.custo(projeto);
+  const categorias = base.lista('categoriaCusto').filter((c) => c.ativo);
+  const pessoas = base.pessoas.filter((p) => p.ativo && p.perfil !== 'sponsor');
+
+  const salvarPlano = (campo: 'horasPrevistas' | 'orcamentoDireto', texto: string) => {
+    if (!usuario) return;
+    const v = texto.trim() ? numero(texto) : undefined;
+    if (v !== undefined && Number.isNaN(v)) return avisar('Valor inválido');
+    if (v === projeto[campo]) return;
+    atualizarProjeto({ ...projeto, [campo]: v }, usuario).then(() => avisar('Plano de custo atualizado'));
+  };
+  const novoApontamento = () =>
+    usuario &&
+    salvar('apontamentos', { id: novoId(), projetoId: projeto.id, pessoaId: projeto.liderId ?? usuario.id, data: hoje(), horas: 0 } satisfies Apontamento, usuario.id, 'criar');
+  const novoCusto = () =>
+    usuario && salvar('custos', { id: novoId(), projetoId: projeto.id, data: hoje(), descricao: '', valor: 0, categoriaId: categorias[0]?.id } satisfies CustoDireto, usuario.id, 'criar');
+  const gravarA = (a: Apontamento, m: Partial<Apontamento>) => usuario && salvar('apontamentos', { ...a, ...m }, usuario.id);
+  const gravarC = (c: CustoDireto, m: Partial<CustoDireto>) => usuario && salvar('custos', { ...c, ...m }, usuario.id);
+  const estado = r.farol === 'verde' ? 'ok' : r.farol === 'amarelo' ? 'warn' : r.farol === 'vermelho' ? 'bad' : undefined;
+
+  return (
+    <div style={{ display: 'grid', gap: 16 }}>
+      <div className={`grade ${gestor ? 'c5' : 'c4'}`}>
+        <KpiCard rotulo="Aderência a custo" valor={<span style={{ display: 'flex', alignItems: 'center', gap: 8 }}><Farol valor={r.farol} />{r.desvio === undefined ? 'Sem dados' : `${r.desvio > 0 ? '+' : ''}${Math.round(r.desvio * 100)} p.p.`}</span>} nota={`Consumo x prazo decorrido (${pct(r.prazo)})`} estado={estado} />
+        <KpiCard rotulo="Horas do líder" valor={h(r.horasApontadas)} nota={`de ${h(r.horasPrevistas)} previstas`} barra={r.horasPrevistas ? r.horasApontadas / r.horasPrevistas : undefined} />
+        <KpiCard rotulo="Custo direto" valor={moedaCurta(r.diretoRealizado)} nota={r.diretoOrcado ? `de ${moedaCurta(r.diretoOrcado)} orçados` : 'Sem orçamento'} barra={r.diretoOrcado ? r.diretoRealizado / r.diretoOrcado : undefined} />
+        {gestor ? (
+          <>
+            <KpiCard rotulo="Custo HH" valor={moedaCurta(r.hhRealizado)} nota={`de ${moedaCurta(r.hhPrevisto)} previstos · só gestor`} barra={r.hhPrevisto ? r.hhRealizado / r.hhPrevisto : undefined} />
+            <KpiCard rotulo="Custo total" valor={moedaCurta(r.hhRealizado + r.diretoRealizado)} nota={`Previsto ${moedaCurta(r.hhPrevisto + r.diretoOrcado)} · só gestor`} />
+          </>
+        ) : (
+          <KpiCard rotulo="Prazo decorrido" valor={pct(r.prazo)} nota={`${formatarData(projeto.inicioPlanejado)} a ${formatarData(projeto.fimPlanejado)}`} barra={r.prazo} />
+        )}
+      </div>
+
+      <div className="card">
+        <div className="card-topo">
+          <h2>Plano de custo</h2>
+        </div>
+        <div className="card-corpo form">
+          <label className="campo w3">
+            <span>Horas previstas do líder</span>
+            <input
+              key={`h-${projeto.horasPrevistas}`}
+              defaultValue={projeto.horasPrevistas?.toLocaleString('pt-BR') ?? ''}
+              placeholder={`${padraoHoras.toLocaleString('pt-BR')} (porte × fator)`}
+              disabled={!gestor}
+              inputMode="decimal"
+              onBlur={(e) => salvarPlano('horasPrevistas', e.target.value)}
+            />
+          </label>
+          <label className="campo w3">
+            <span>Orçamento de custos diretos (R$)</span>
+            <input
+              key={`o-${projeto.orcamentoDireto}`}
+              defaultValue={projeto.orcamentoDireto?.toLocaleString('pt-BR') ?? ''}
+              placeholder="0"
+              disabled={!gestor}
+              inputMode="decimal"
+              onBlur={(e) => salvarPlano('orcamentoDireto', e.target.value)}
+            />
+          </label>
+          <div className="campo w6 fraco" style={{ alignSelf: 'end', fontSize: 13 }}>
+            O plano de custo é definido pelo gestor. A aderência compara o consumo de horas e do orçamento com o prazo decorrido. Até 5 p.p. à frente fica verde, até 10 p.p. amarelo, e acima disso ou com estouro, vermelho.
+          </div>
+        </div>
+      </div>
+
+      {graficos && (
+        <div className="grade c2">
+          <div className="card">
+            <div className="card-topo">
+              <h2>Horas por mês</h2>
+            </div>
+            <div className="card-corpo">
+              <Grafico opcao={graficos.hor} altura={230} />
+            </div>
+          </div>
+          <div className="card">
+            <div className="card-topo">
+              <h2>Custo direto acumulado</h2>
+            </div>
+            <div className="card-corpo">{custos.length ? <Grafico opcao={graficos.din} altura={230} /> : <div className="vazio">Sem custos lançados.</div>}</div>
+          </div>
+        </div>
+      )}
+
+      <div className="grade">
+        <div className="card tabela-wrap">
+          <div className="card-topo">
+            <h2>Horas apontadas</h2>
+            {podeApontar && (
+              <button className="btn peq" style={{ marginLeft: 'auto' }} onClick={novoApontamento}>
+                <Plus size={14} /> Apontar horas
+              </button>
+            )}
+          </div>
+          <table className="tabela">
+            <thead>
+              <tr>
+                <th>Data</th>
+                {gestor && <th>Pessoa</th>}
+                <th className="direita">Horas</th>
+                <th>O que foi feito</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {apontamentos.map((a) => (
+                <tr key={a.id}>
+                  <td style={{ width: 140 }}>
+                    <input type="date" value={a.data} disabled={!podeApontar} onChange={(e) => e.target.value && gravarA(a, { data: e.target.value })} />
+                  </td>
+                  {gestor && (
+                    <td style={{ width: 160 }}>
+                      <select value={a.pessoaId} onChange={(e) => gravarA(a, { pessoaId: e.target.value })}>
+                        {pessoas.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.nome}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+                  )}
+                  <td style={{ width: 80 }}>
+                    <input
+                      key={a.horas}
+                      defaultValue={a.horas || ''}
+                      disabled={!podeApontar}
+                      inputMode="decimal"
+                      aria-label="Horas apontadas"
+                      style={{ textAlign: 'right' }}
+                      onBlur={(e) => {
+                        const v = numero(e.target.value || '0');
+                        if (!Number.isNaN(v) && v !== a.horas) gravarA(a, { horas: Math.max(0, v) });
+                      }}
+                    />
+                  </td>
+                  <td>
+                    <input defaultValue={a.descricao ?? ''} disabled={!podeApontar} placeholder="Ex.: workshop de causas" onBlur={(e) => e.target.value !== (a.descricao ?? '') && gravarA(a, { descricao: e.target.value || undefined })} />
+                  </td>
+                  <td style={{ width: 44 }}>
+                    {podeApontar && (
+                      <button className="btn so-icone" aria-label="Excluir apontamento" onClick={() => usuario && excluir('apontamentos', a.id, usuario.id)}>
+                        <Trash2 size={15} strokeWidth={1.6} />
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+              {!apontamentos.length && (
+                <tr>
+                  <td colSpan={5} className="vazio">
+                    Nenhuma hora apontada.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        <div className="card tabela-wrap">
+          <div className="card-topo">
+            <h2>Custos diretos</h2>
+            {podeApontar && (
+              <button className="btn peq" style={{ marginLeft: 'auto' }} onClick={novoCusto}>
+                <Plus size={14} /> Lançar custo
+              </button>
+            )}
+          </div>
+          <table className="tabela">
+            <thead>
+              <tr>
+                <th>Data</th>
+                <th>Categoria</th>
+                <th>Descrição</th>
+                <th className="direita">Valor (R$)</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {custos.map((c) => (
+                <tr key={c.id}>
+                  <td style={{ width: 140 }}>
+                    <input type="date" value={c.data} disabled={!podeApontar} onChange={(e) => e.target.value && gravarC(c, { data: e.target.value })} />
+                  </td>
+                  <td style={{ width: 150 }}>
+                    <select value={c.categoriaId ?? ''} disabled={!podeApontar} onChange={(e) => gravarC(c, { categoriaId: e.target.value || undefined })}>
+                      <option value="">—</option>
+                      {categorias.map((k) => (
+                        <option key={k.id} value={k.id}>
+                          {k.nome}
+                        </option>
+                      ))}
+                    </select>
+                  </td>
+                  <td>
+                    <input defaultValue={c.descricao} disabled={!podeApontar} placeholder="Ex.: calibração de medidores (fornecedor)" onBlur={(e) => e.target.value !== c.descricao && gravarC(c, { descricao: e.target.value })} />
+                  </td>
+                  <td style={{ width: 120 }}>
+                    <input
+                      key={c.valor}
+                      defaultValue={c.valor ? c.valor.toLocaleString('pt-BR') : ''}
+                      disabled={!podeApontar}
+                      inputMode="decimal"
+                      aria-label="Valor do custo"
+                      style={{ textAlign: 'right' }}
+                      onBlur={(e) => {
+                        const v = numero(e.target.value || '0');
+                        if (!Number.isNaN(v) && v !== c.valor) gravarC(c, { valor: Math.max(0, v) });
+                      }}
+                    />
+                  </td>
+                  <td style={{ width: 44 }}>
+                    {podeApontar && (
+                      <button className="btn so-icone" aria-label="Excluir custo" onClick={() => usuario && excluir('custos', c.id, usuario.id)}>
+                        <Trash2 size={15} strokeWidth={1.6} />
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+              {!custos.length && (
+                <tr>
+                  <td colSpan={5} className="vazio">
+                    Nenhum custo lançado.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+            {custos.length > 0 && (
+              <tfoot>
+                <tr>
+                  <td colSpan={3} className="fraco">Total</td>
+                  <td className="num direita" style={{ fontWeight: 650 }}>{formatarMoeda(r.diretoRealizado)}</td>
+                  <td />
+                </tr>
+              </tfoot>
+            )}
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}

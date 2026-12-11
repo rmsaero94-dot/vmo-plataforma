@@ -3,6 +3,7 @@ import { SessaoProvider } from './session/sessao';
 import { TemaProvider } from './session/tema';
 import { Dashboard } from './pages/Dashboard';
 import { Layout } from './ui/Layout';
+import { ErroTela } from './ui/ErroTela';
 import { MinhaMesa } from './pages/MinhaMesa';
 import { Portfolio } from './pages/portfolio/Portfolio';
 import { Programa } from './pages/portfolio/Programa';
@@ -11,11 +12,13 @@ import { NovoProjeto } from './pages/projeto/NovoProjeto';
 import { Aprovacoes } from './pages/Aprovacoes';
 import { Cadastros } from './pages/Cadastros';
 import { Dados } from './pages/Dados';
+import { Capacidade } from './pages/Capacidade';
 
 // Hash router: funciona aberto de qualquer pasta ou servidor estático, sem configuração.
 const router = createHashRouter([
   {
     element: <Layout />,
+    errorElement: <ErroTela />,
     children: [
       { index: true, element: <MinhaMesa /> },
       { path: 'dashboard', element: <Dashboard /> },
@@ -24,6 +27,7 @@ const router = createHashRouter([
       { path: 'projeto/:id', element: <ProjetoPage /> },
       { path: 'novo', element: <NovoProjeto /> },
       { path: 'aprovacoes', element: <Aprovacoes /> },
+      { path: 'capacidade', element: <Capacidade /> },
       { path: 'cadastros', element: <Cadastros /> },
       { path: 'dados', element: <Dados /> },
       { path: '*', element: <div className="vazio">Página não encontrada.</div> },

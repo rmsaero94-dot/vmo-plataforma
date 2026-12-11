@@ -1,6 +1,10 @@
 import Dexie, { type Table } from 'dexie';
 import type {
+  Apontamento,
+  Atividade,
   Auditoria,
+  CustoArea,
+  CustoDireto,
   Entregavel,
   Etapa,
   EtapaProjeto,
@@ -15,7 +19,7 @@ import type {
   Revisao,
   Tarefa,
 } from '../domain/types';
-import { migrarParaV2 } from './migracoes';
+import { migrarParaV2, migrarParaV3 } from './migracoes';
 
 // Fase local: tudo fica no IndexedDB do navegador.
 // Fase servidor: a mesma interface de store.ts passa a chamar a API (SQL Server).
@@ -32,6 +36,10 @@ export class VmoDB extends Dexie {
   medicoes!: Table<Medicao, string>;
   entregaveis!: Table<Entregavel, string>;
   revisoes!: Table<Revisao, string>;
+  apontamentos!: Table<Apontamento, string>;
+  custos!: Table<CustoDireto, string>;
+  custosArea!: Table<CustoArea, string>;
+  atividades!: Table<Atividade, string>;
   parametros!: Table<Parametro, string>;
   auditoria!: Table<Auditoria, string>;
 
@@ -58,6 +66,15 @@ export class VmoDB extends Dexie {
         revisoes: 'id, entregavelId',
       })
       .upgrade((tx) => migrarParaV2(tx));
+    // v3 (incremento 3): horas apontadas, custos diretos, custo da área e outras atividades.
+    this.version(3)
+      .stores({
+        apontamentos: 'id, projetoId, pessoaId',
+        custos: 'id, projetoId',
+        custosArea: 'id, mes',
+        atividades: 'id, pessoaId',
+      })
+      .upgrade((tx) => migrarParaV3(tx));
   }
 }
 

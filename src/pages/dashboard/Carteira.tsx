@@ -5,6 +5,7 @@ import { Activity, Archive, CheckCircle2, CircleDollarSign, Gauge, Timer } from 
 import type { Base } from '../../data/useBase';
 import type { Indicadores } from '../../data/useIndicadores';
 import { beneficioMensal } from '../../domain/indicadores';
+import { custoAreaRoi } from '../../domain/custos';
 import { formatarData, hoje, nomePessoa, type Farol as TFarol } from '../../domain/rules';
 import type { Programa, Projeto } from '../../domain/types';
 import { Farol, LOGOS, TagPrograma } from '../../ui/componentes';
@@ -47,7 +48,9 @@ export function Carteira({ base, ind, projetos, programa }: { base: Base; ind: I
   const t = totais(base, ind, projetos);
   const custoArea = ind.parametro('roi.custoAreaAnual', 1_450_000);
   const metaRoi = ind.parametro('roi.meta', 1.5);
-  const roi = custoArea ? t.hardSaving / custoArea : 0;
+  const ano = anoCarteira(base.etapasProjeto.filter((e) => t.aprovados.some((p) => p.id === e.projetoId)));
+  const denominador = custoAreaRoi(ind.custosArea, ano, custoArea);
+  const roi = denominador ? t.hardSaving / denominador : 0;
   const aderencia = t.gatesDevidos ? t.gatesNoPrazo / t.gatesDevidos : undefined;
   const ids = new Set(t.aprovados.map((p) => p.id));
   const kpis = ind.kpis.filter((k) => ids.has(k.projetoId));

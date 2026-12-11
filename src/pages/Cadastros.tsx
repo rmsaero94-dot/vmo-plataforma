@@ -20,6 +20,9 @@ const ABAS: [Aba, string][] = [
   ['origem', 'Origens'],
   ['unidade', 'Unidades'],
   ['cargo', 'Cargos'],
+  ['tipoKpi', 'Tipos de KPI'],
+  ['tipoDocumento', 'Tipos de documento'],
+  ['categoriaCusto', 'Categorias de custo'],
   ['parametros', 'Parâmetros'],
 ];
 
@@ -360,6 +363,9 @@ const ROTULOS: Record<string, string> = {
   'capacidade.limiteCoordenador': 'Ocupação: limite do coordenador',
   'hh.valorPadrao': 'Valor padrão do HH (R$/h)',
   'pendencia.diasSemAtualizacao': 'Dias sem atualização para gerar pendência',
+  'roi.custoAreaAnual': 'ROI: custo anual orçado da área (R$)',
+  'roi.meta': 'ROI: meta (x)',
+  'capacidade.ano': 'Capacidade: ano em análise',
 };
 
 function Parametros() {

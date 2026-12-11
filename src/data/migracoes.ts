@@ -1,7 +1,8 @@
 import { gerarId } from '../domain/id';
 import type { Transaction } from 'dexie';
-import type { Etapa, Lookup, Parametro, Projeto } from '../domain/types';
+import type { Atividade, Etapa, Lookup, Parametro, Pessoa, Projeto } from '../domain/types';
 import { MINIMOS, RECOMENDADOS } from './artefatos';
+import { atividadesIniciais, CATEGORIAS_CUSTO, FATORES, HORAS_CARTEIRA, PARAMETROS_V3 } from './capacidade-inicial';
 import { entregaveisMinimos, kpisDoTexto, lookupsNovos } from './geradores';
 
 type ProjetoV1 = Projeto & { equipeIds?: string[] };
@@ -38,4 +39,23 @@ export async function migrarParaV2(tx: Transaction) {
     await tx.table('kpis').bulkAdd(kpisDoTexto(novo));
     if (novo.programaId) await tx.table('entregaveis').bulkAdd(entregaveisMinimos(novo, etapas));
   }
+}
+
+/** Versão 3 (incremento 3): custos, horas e capacidade com as premissas da planilha. */
+export async function migrarParaV3(tx: Transaction) {
+  const lookups = tx.table<Lookup, string>('lookups');
+  if ((await lookups.where('kind').equals('categoriaCusto').count()) === 0) await lookups.bulkPut(CATEGORIAS_CUSTO);
+  const params = tx.table<Parametro, string>('parametros');
+  for (const p of PARAMETROS_V3) if (!(await params.get(p.chave))) await params.put(p);
+
+  const pessoas = tx.table<Pessoa, string>('pessoas');
+  const todas = await pessoas.toArray();
+  for (const p of todas) if (FATORES[p.nome] && p.fatorLideranca === undefined) await pessoas.put({ ...p, fatorLideranca: FATORES[p.nome] });
+
+  const projetos = tx.table<Projeto, string>('projetos');
+  for (const p of await projetos.toArray()) {
+    if (p.horasPrevistas === undefined && HORAS_CARTEIRA[p.codigo] !== undefined) await projetos.put({ ...p, horasPrevistas: HORAS_CARTEIRA[p.codigo] });
+  }
+  const atividades = tx.table<Atividade, string>('atividades');
+  if ((await atividades.count()) === 0) await atividades.bulkAdd(atividadesIniciais(todas));
 }
