@@ -1,7 +1,6 @@
-// Gráficos de estrutura da carteira: rede programa → projeto → líder, unidade/setor e diretoria.
+// Gráficos de estrutura da carteira: unidade/setor e diretoria (a rede fica em RedeProgramas.tsx).
 import type { EChartsOption } from 'echarts';
 import type { Base } from '../../data/useBase';
-import { nomePessoa } from '../../domain/rules';
 import type { Projeto } from '../../domain/types';
 import { CORES } from '../../ui/Grafico';
 
@@ -15,61 +14,6 @@ function corTexto(hex: string) {
 const PALETA = [CORES.verde, CORES.lima, CORES.lastro, '#7FA88E', CORES.limaEsc, CORES.cinza, CORES.verde2];
 const corPrograma = (base: Base, p: Projeto) => base.programa(p.programaId)?.cor ?? CORES.cinza;
 const curto = (s: string, n = 34) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
-
-/**
- * Rede em três colunas (fluxo): programas à esquerda, projetos no meio, líderes à direita.
- * As ligações levam a cor do programa; passar o mouse destaca só as ligações do nó.
- */
-export function redeCarteira(base: Base, projetos: Projeto[], tinta: string): { opcao: EChartsOption; altura: number } {
-  const programas = base.programas.filter((pg) => projetos.some((p) => p.programaId === pg.id));
-  const ordemPrograma = (p: Projeto) => programas.findIndex((pg) => pg.id === p.programaId);
-  const prj = [...projetos].sort((a, b) => ordemPrograma(a) - ordemPrograma(b) || a.codigo.localeCompare(b.codigo));
-  const yPrj = new Map(prj.map((p, i) => [p.id, i]));
-  // Líder na altura média dos seus projetos: menos cruzamentos.
-  const lideres = [...new Set(prj.map((p) => p.liderId).filter(Boolean) as string[])]
-    .map((id) => {
-      const seus = prj.filter((p) => p.liderId === id);
-      return { id, n: seus.length, y: seus.reduce((a, p) => a + yPrj.get(p.id)!, 0) / seus.length };
-    })
-    .sort((a, b) => a.y - b.y);
-  const nome = (id?: string) => nomePessoa(base.pessoas, id) || '—';
-
-  const nos = [
-    ...programas.map((pg) => ({ name: `pg:${pg.id}`, rotulo: pg.nome, depth: 0, itemStyle: { color: pg.cor }, label: { fontSize: 13, fontWeight: 700, position: 'left' as const } })),
-    ...prj.map((p) => ({ name: `pj:${p.id}`, rotulo: p.codigo, dica: `<b>${p.codigo}</b> ${curto(p.nome, 60)}<br/>Líder: ${nome(p.liderId)}`, depth: 1, itemStyle: { color: corPrograma(base, p) }, label: { fontSize: 10 } })),
-    ...lideres.map((l) => ({ name: `ld:${l.id}`, rotulo: `${nome(l.id)} · ${l.n}`, depth: 2, itemStyle: { color: CORES.escuro, borderColor: CORES.lima, borderWidth: 1 }, label: { fontWeight: 600 } })),
-  ];
-  const liga = (de: string, para: string, p: Projeto) => ({ source: de, target: para, value: 1, lineStyle: { color: corPrograma(base, p) } });
-  const ligacoes = [
-    ...prj.filter((p) => p.programaId).map((p) => liga(`pg:${p.programaId}`, `pj:${p.id}`, p)),
-    ...prj.filter((p) => p.liderId).map((p) => liga(`pj:${p.id}`, `ld:${p.liderId}`, p)),
-  ];
-
-  return {
-    altura: Math.max(320, prj.length * 19 + 40),
-    opcao: {
-      tooltip: {
-        trigger: 'item',
-        confine: true,
-        formatter: (p) => {
-          const d = p as unknown as { dataType: string; data: { rotulo?: string; dica?: string; source?: string; target?: string } };
-          if (d.dataType === 'edge') return '';
-          return d.data.dica ?? d.data.rotulo ?? '';
-        },
-      },
-      series: [
-        {
-          type: 'sankey', left: 70, right: 150, top: 8, bottom: 8, nodeWidth: 10, nodeGap: 6, layoutIterations: 0, draggable: false,
-          data: nos, links: ligacoes,
-          label: { color: tinta, fontSize: 11, formatter: (p) => (p.data as { rotulo: string }).rotulo },
-          lineStyle: { opacity: 0.38, curveness: 0.5 },
-          itemStyle: { borderRadius: 3 },
-          emphasis: { focus: 'adjacency', lineStyle: { opacity: 0.75 } },
-        },
-      ],
-    },
-  };
-}
 
 /** Anel duplo: unidade no centro, setores por fora (cada setor dentro da sua unidade). */
 export function unidadeSetor(base: Base, projetos: Projeto[]): EChartsOption {

@@ -11,7 +11,9 @@ import { avisar, BarraAvanco, Carregando } from '../../ui/componentes';
 import { pct } from '../../ui/KpiCard';
 import { baixarExcel, type AbaExcel, type TipoColuna } from '../../ui/excel';
 import { anoCarteira } from '../dashboard/Carteira';
-import { relatorioBeneficios, relatorioCarteira, relatorioPerformance, relatorioProjeto, type Relatorio, type Tabela, type TipoRelatorio } from './montar';
+import { noFiltro, relatorioBeneficios, relatorioCarteira, relatorioPerformance, relatorioProjeto, SITUACOES_PROJETO, type Relatorio, type Tabela, type TipoRelatorio } from './montar';
+import type { StatusCategoria } from '../../domain/types';
+import logoVmo from '../../assets/brand/vmo.png';
 import { Grafico } from '../../ui/Grafico';
 
 /**
@@ -32,6 +34,8 @@ function imprimir() {
 }
 
 const CHAVE_COLUNAS = 'vmo.relatorios.colunas';
+const CHAVE_SITUACOES = 'vmo.relatorios.situacoes';
+const SITUACOES_PADRAO: StatusCategoria[] = ['backlog', 'ativo', 'finalizado'];
 
 const TIPOS: [TipoRelatorio, string][] = [
   ['portfolio', 'Portfólio'],
@@ -60,6 +64,21 @@ export function Relatorios() {
   const [programaId, setProgramaId] = useState('');
   const [projetoId, setProjetoId] = useState('');
   const [anoEscolhido, setAno] = useState('');
+  // Situações de projeto no relatório (vale para todas as abas; fica salvo no navegador).
+  const [situacoes, setSituacoes] = useState<StatusCategoria[]>(() => {
+    try {
+      const v = JSON.parse(localStorage.getItem(CHAVE_SITUACOES) ?? 'null');
+      return Array.isArray(v) && v.length ? v : SITUACOES_PADRAO;
+    } catch {
+      return SITUACOES_PADRAO;
+    }
+  });
+  const alternarSituacao = (k: StatusCategoria) => {
+    const n = situacoes.includes(k) ? situacoes.filter((x) => x !== k) : [...situacoes, k];
+    if (!n.length) return; // ao menos uma
+    setSituacoes(n);
+    localStorage.setItem(CHAVE_SITUACOES, JSON.stringify(n));
+  };
 
   // Ctrl+P: aplica a largura da folha antes dos gráficos se redimensionarem (captura roda primeiro).
   useEffect(() => {
@@ -98,16 +117,16 @@ export function Relatorios() {
     () => {
       // Em execução primeiro, depois finalizados e backlog.
       const peso = (p: Projeto) => ({ ativo: 0, finalizado: 1 } as Record<string, number>)[base?.categoria(p) ?? ''] ?? 2;
-      return (base?.projetos ?? []).filter((p) => p.aprovacao === 'aprovado').sort((a, b) => peso(a) - peso(b) || a.codigo.localeCompare(b.codigo, 'pt-BR', { numeric: true }));
+      return (base?.projetos ?? []).filter((p) => base && noFiltro({ base, situacoes }, p)).sort((a, b) => peso(a) - peso(b) || a.codigo.localeCompare(b.codigo, 'pt-BR', { numeric: true }));
     },
-    [base],
+    [base, situacoes],
   );
   const anoPadrao = useMemo(() => (base ? anoCarteira(base.etapasProjeto) : hoje().slice(0, 4)), [base]);
   const ano = anoEscolhido || anoPadrao;
 
   const rel: Relatorio | undefined = useMemo(() => {
     if (!base || !ind || !registros) return undefined;
-    const c = { base, ind, gestor, ano };
+    const c = { base, ind, gestor, ano, situacoes };
     const prog = programaId || base.programas[0]?.id;
     switch (tipo) {
       case 'programa':
@@ -123,7 +142,7 @@ export function Relatorios() {
       default:
         return relatorioCarteira(c);
     }
-  }, [base, ind, registros, gestor, ano, tipo, programaId, projetoId, aprovados]);
+  }, [base, ind, registros, gestor, ano, tipo, programaId, projetoId, aprovados, situacoes]);
 
   if (!base || !ind || !usuario) return <Carregando />;
 
@@ -190,6 +209,13 @@ export function Relatorios() {
             ))}
           </select>
         )}
+        <div className="chips-situacao" role="group" aria-label="Situação dos projetos">
+          {SITUACOES_PROJETO.map(([k, r]) => (
+            <button key={k} type="button" aria-pressed={situacoes.includes(k)} className={`chip ${situacoes.includes(k) ? 'ativo' : ''}`} onClick={() => alternarSituacao(k)}>
+              {r}
+            </button>
+          ))}
+        </div>
         {tipo !== 'projeto' && (
           <select aria-label="Ano" value={ano} onChange={(e) => setAno(e.target.value)}>
             {anos.map((a) => (
@@ -203,6 +229,19 @@ export function Relatorios() {
         <div className="card vazio">Nada para mostrar com esses filtros.</div>
       ) : (
         <article className="relatorio">
+          {/* Capa: só na impressão/PDF */}
+          <section className="relatorio-capa">
+            <img src={logoVmo} alt="VMO" />
+            <div className="capa-titulo">
+              <span>AGEO Terminais · Excelência de Negócios</span>
+              <h1>{rel.titulo}</h1>
+              <p>{rel.subtitulo}</p>
+            </div>
+            <div className="capa-rodape">
+              Gerado em {formatarData(hoje())} por {usuario.nome}
+              {tipo !== 'projeto' && ` · ano ${ano}`}
+            </div>
+          </section>
           <header className="relatorio-topo">
             <div className="sobre">VMO · AGEO Terminais</div>
             <h2>{rel.titulo}</h2>
@@ -228,14 +267,21 @@ export function Relatorios() {
               </section>
             ))}
           </div>
-          {rel.tabelas.map((completa) => {
+          {rel.tabelas.flatMap((completa) => {
             const t = recortar(completa);
             const chave = `${tipo}:${completa.nome}`;
-            return (
-              <section key={completa.nome} className="card relatorio-secao">
+            // Dividida por grupo (programa): cada parte é uma seção própria, que o PDF não parte no meio quando cabe na folha.
+            const partes = completa.grupos?.length
+              ? [...new Set(completa.grupos)].map((g) => ({ g, linhas: t.linhas.filter((_, i) => completa.grupos![i] === g) }))
+              : [{ g: '', linhas: t.linhas }];
+            return partes.map(({ g, linhas }, k) => (
+              <section key={`${completa.nome}-${g}`} className={`card relatorio-secao ${g ? 'grupo' : ''}`}>
                 <div className="card-topo">
-                  <h2>{t.titulo}</h2>
-                  {completa.colunas.some((c) => c.opcional) && (
+                  <h2>
+                    {t.titulo}
+                    {g && <span className="fraco"> · {g} ({linhas.length})</span>}
+                  </h2>
+                  {k === 0 && completa.colunas.some((c) => c.opcional) && (
                     <SeletorColunas
                       colunas={completa.colunas.map((c) => c.titulo)}
                       visiveis={t.colunas.map((c) => c.titulo)}
@@ -256,7 +302,7 @@ export function Relatorios() {
                       </tr>
                     </thead>
                     <tbody>
-                      {t.linhas.map((l, i) => (
+                      {linhas.map((l, i) => (
                         <tr key={i}>
                           {t.colunas.map((c, j) => (
                             <td key={c.titulo} className={numerica(c.tipo) ? 'num direita' : (c.largura ?? 0) >= 30 ? 'quebra' : c.tipo === 'data' ? 'num' : ''}>
@@ -265,7 +311,7 @@ export function Relatorios() {
                           ))}
                         </tr>
                       ))}
-                      {!t.linhas.length && (
+                      {!linhas.length && (
                         <tr>
                           <td colSpan={t.colunas.length || 1} className="vazio">
                             {t.vazio ?? 'Sem dados.'}
@@ -276,7 +322,7 @@ export function Relatorios() {
                   </table>
                 </div>
               </section>
-            );
+            ));
           })}
         </article>
       )}

@@ -1,5 +1,7 @@
 import Dexie, { type Table } from 'dexie';
 import type {
+  Formulario,
+  FormularioVersao,
   Apontamento,
   Atividade,
   Auditoria,
@@ -56,6 +58,8 @@ export class VmoDB extends Dexie {
   auditoria!: Table<Auditoria, string>;
   sincronias!: Table<Sincronia, string>;
   statusSemanais!: Table<StatusSemanal, string>;
+  formularios!: Table<Formulario, string>;
+  formulariosHist!: Table<FormularioVersao, string>;
   riscos!: Table<PontoAtencao, string>;
 
   constructor() {
@@ -99,6 +103,8 @@ export class VmoDB extends Dexie {
     // v7 (incremento 8): status semanal; riscos, issues e decisões.
     this.version(7).stores({ statusSemanais: 'id, projetoId, data', riscos: 'id, projetoId' }).upgrade((tx) => migrarParaV7(tx));
     this.version(8).stores({}).upgrade((tx) => migrarParaV8(tx));
+    // v9 (incremento 10): documentos elaborados na plataforma e o histórico de versões.
+    this.version(9).stores({ formularios: 'id, projetoId, entregavelId', formulariosHist: 'id, formularioId, projetoId' });
     this.use(middlewareCarimbo);
   }
 }

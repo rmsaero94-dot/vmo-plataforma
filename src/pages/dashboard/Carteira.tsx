@@ -12,7 +12,8 @@ import { Farol, LOGOS, TagPrograma } from '../../ui/componentes';
 import { CORES, eixos, Grafico } from '../../ui/Grafico';
 import { KpiCard, moedaCurta, pct } from '../../ui/KpiCard';
 import { rotuloMes } from '../projeto/AbaBeneficios';
-import { porDiretoria, redeCarteira, unidadeSetor } from './graficosRede';
+import { porDiretoria, unidadeSetor } from './graficosRede';
+import { RedeProgramas } from './RedeProgramas';
 
 const COR_FAROL: Record<TFarol, string> = { verde: CORES.ok, amarelo: CORES.warn, vermelho: CORES.bad, cinza: CORES.cinza };
 const NOME_FAROL: Record<TFarol, string> = { verde: 'No prazo', amarelo: 'Atenção', vermelho: 'Crítico', cinza: 'Sem farol' };
@@ -107,11 +108,9 @@ export function Carteira({ base, ind, projetos, programa }: { base: Base; ind: I
       ],
     };
 
-    const carteira = t.aprovados.filter((p) => base.categoria(p) !== 'backlog' && base.categoria(p) !== 'cancelado');
-    const rede = redeCarteira(base, carteira, tinta);
     const porUnidade = unidadeSetor(base, t.aprovados);
     const diretoria = porDiretoria(base, t.aprovados);
-    return { beneficio, temBeneficio, porObjetivo, porEtapa, porUnidade, diretoria, rede, progEtapas, ano: meses[0].slice(0, 4) };
+    return { beneficio, temBeneficio, porObjetivo, porEtapa, porUnidade, diretoria, progEtapas, ano: meses[0].slice(0, 4) };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [base, ind, projetos, programa]);
 
@@ -171,14 +170,16 @@ export function Carteira({ base, ind, projetos, programa }: { base: Base; ind: I
         </Painel>
       </div>
 
-      <Painel titulo="Rede de programas, projetos e líderes">
-        <Grafico opcao={graficos.rede.opcao} altura={graficos.rede.altura} />
-      </Painel>
-
       <div className="grade c2">
+        <Painel titulo="Rede de programas, líderes e situação">
+          <RedeProgramas base={base} projetos={t.aprovados} />
+        </Painel>
         <Painel titulo="Projetos por unidade e setor">
           <Grafico opcao={graficos.porUnidade} altura={340} />
         </Painel>
+      </div>
+
+      <div className="grade">
         <Painel titulo="Projetos por diretoria">
           <Grafico opcao={graficos.diretoria} altura={340} />
         </Painel>

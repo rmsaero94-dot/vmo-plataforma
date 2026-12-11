@@ -11,6 +11,7 @@ import { ROTULO_STATUS_TAREFA, statusTarefa, TAG_STATUS_TAREFA } from '../../dom
 import { formatarData, hoje, nomePessoa } from '../../domain/rules';
 import type { Entregavel, Etapa, EtapaProjeto, Projeto, Revisao, SituacaoEntregavel, SituacaoEtapa, Tarefa } from '../../domain/types';
 import { avisar, Modal } from '../../ui/componentes';
+import { BotaoElaborar } from './documento/BotaoElaborar';
 
 const SITUACAO: Record<SituacaoEtapa, string> = {
   nao_iniciada: 'Não iniciada',
@@ -371,6 +372,7 @@ function Entregaveis({
                   {ultima ? `Rev. ${String(ultima.numero).padStart(2, '0')} · ${formatarData(ultima.data)}` : <span className="fraco">—</span>}
                 </td>
                 <td style={{ whiteSpace: 'nowrap', textAlign: 'right' }}>
+                  <BotaoElaborar base={base} projeto={projeto} entregavel={e} podeEditar={podeEditar} />{' '}
                   <button className="btn peq" onClick={() => setRevisando(e)}>
                     <FileUp size={14} /> Revisões{revs.length ? ` (${revs.length})` : ''}
                   </button>{' '}

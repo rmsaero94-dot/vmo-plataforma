@@ -287,7 +287,7 @@ function AbaGeral({ base, projeto, podeEditar }: { base: Base; projeto: Projeto;
           ) : (
             podeEditar && (
               <>
-                {pode.aprovar(usuario) && (
+                {pode.cancelarOuExcluir(usuario) && (
                   <button className="btn perigo" onClick={() => setConfirmaExcluir(true)}>
                     <Trash2 size={15} strokeWidth={1.6} /> Excluir
                   </button>
@@ -312,7 +312,7 @@ function AbaGeral({ base, projeto, podeEditar }: { base: Base; projeto: Projeto;
           valor={editando ? valor : paraDados(projeto)}
           onChange={setValor}
           somenteLeitura={!editando}
-          podeStatus={pode.aprovar(usuario)}
+          podeStatus={pode.cancelarOuExcluir(usuario)}
           programaFixo={!!projeto.paiId}
           erros={erros}
         />

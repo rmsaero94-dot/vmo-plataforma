@@ -364,6 +364,35 @@ export interface Auditoria {
   detalhe?: string;
 }
 
+/** Documento elaborado na plataforma a partir de um modelo (Charter, EAP, FMEA...). Ligado a um entregável. */
+export interface Formulario {
+  id: ID;
+  projetoId: ID;
+  entregavelId?: ID;
+  modeloId: string;
+  /** Conteúdo atual (campos do modelo). */
+  dados: Record<string, unknown>;
+  /** Número da última versão salva (0 = ainda não salvo). */
+  versao: number;
+  atualizadoPor?: ID;
+  atualizadoEm?: string;
+}
+
+/** Cada gravação do documento: quem, quando, o que mudou e a foto completa dos dados. */
+export interface FormularioVersao {
+  id: ID;
+  formularioId: ID;
+  projetoId: ID;
+  versao: number;
+  em: string;
+  autorId: ID;
+  alterados: string[];
+  comentario?: string;
+  dados: Record<string, unknown>;
+  /** Número da revisão oficial emitida a partir desta versão (aparece nas revisões do entregável). */
+  revisao?: number;
+}
+
 export const TABELAS = [
   'lookups',
   'programas',
@@ -384,6 +413,8 @@ export const TABELAS = [
   'registros',
   'statusSemanais',
   'riscos',
+  'formularios',
+  'formulariosHist',
   'parametros',
   'auditoria',
 ] as const;

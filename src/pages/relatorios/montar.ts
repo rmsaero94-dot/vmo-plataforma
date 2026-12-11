@@ -7,7 +7,7 @@ import type { Indicadores } from '../../data/useIndicadores';
 import { beneficioMensal, curvaS, desempenhoKpi, ROTULO_FAIXA, type FaixaKpi } from '../../domain/indicadores';
 import { custoAreaRoi } from '../../domain/custos';
 import { formatarData, hoje, nomePessoa, type Farol } from '../../domain/rules';
-import type { Kpi, Projeto, Registro } from '../../domain/types';
+import type { Kpi, Projeto, Registro, StatusCategoria } from '../../domain/types';
 import { CORES } from '../../ui/Grafico';
 import type { AbaExcel } from '../../ui/excel';
 import { moedaCurta, pct } from '../../ui/KpiCard';
@@ -19,6 +19,8 @@ export type TipoRelatorio = 'portfolio' | 'programa' | 'projeto' | 'beneficios' 
 export interface Tabela extends AbaExcel {
   titulo: string;
   vazio?: string;
+  /** Rótulo do grupo de cada linha (ex.: programa). Na tela e no PDF a tabela sai dividida por grupo; o Excel fica inteiro. */
+  grupos?: string[];
 }
 export interface Relatorio {
   titulo: string;
@@ -40,7 +42,24 @@ interface Ctx {
   /** Perfil gestor: inclui HH em R$. */
   gestor: boolean;
   ano: string;
+  /** Situações de projeto incluídas (backlog, em execução...). Vazio ou ausente = todas. */
+  situacoes?: StatusCategoria[];
 }
+
+export const SITUACOES_PROJETO: [StatusCategoria, string][] = [
+  ['backlog', 'Backlog'],
+  ['ativo', 'Em execução'],
+  ['finalizado', 'Finalizado'],
+  ['cancelado', 'Cancelado'],
+];
+
+/** Projeto aprovado e numa das situações escolhidas. */
+export const noFiltro = (c: Pick<Ctx, 'base' | 'situacoes'>, p: Projeto) =>
+  p.aprovacao === 'aprovado' && (!c.situacoes?.length || c.situacoes.includes(c.base.categoria(p) as StatusCategoria));
+
+/** Texto do filtro de situação para o subtítulo. */
+const textoSituacoes = (c: Ctx) =>
+  !c.situacoes?.length || c.situacoes.length === SITUACOES_PROJETO.length ? '' : ` · ${SITUACOES_PROJETO.filter(([k]) => c.situacoes!.includes(k)).map(([, r]) => r.toLowerCase()).join(', ')}`;
 
 /** Ordem de exibição: em execução, finalizados, backlog. */
 const peso = (b: Base, p: Projeto) => ({ ativo: 0, finalizado: 1 } as Record<string, number>)[b.categoria(p) ?? ''] ?? 2;
@@ -71,7 +90,12 @@ function serieBeneficio(c: Ctx, kpis: Kpi[]) {
 export function relatorioCarteira(c: Ctx, programaId?: string): Relatorio {
   const { base, ind } = c;
   const programa = base.programa(programaId);
-  const projetos = ordenar(base, base.projetos.filter((p) => p.aprovacao === 'aprovado' && (!programaId || p.programaId === programaId)));
+  const projetos = ordenar(base, base.projetos.filter((p) => noFiltro(c, p) && (!programaId || p.programaId === programaId)));
+  // Portfólio: agrupado por programa (na ordem do cadastro), para o PDF sair dividido por programa.
+  if (!programaId) {
+    const ordemPg = (p: Projeto) => { const i = base.programas.findIndex((g) => g.id === p.programaId); return i < 0 ? 99 : i; };
+    projetos.sort((x, y) => ordemPg(x) - ordemPg(y));
+  }
   const ativos = projetos.filter((p) => base.categoria(p) === 'ativo');
   const r = new Map(projetos.map((p) => [p.id, ind.resumo(p)]));
   const soma = (f: (x: Resumo) => number) => projetos.reduce((a, p) => a + f(r.get(p.id)!), 0);
@@ -184,7 +208,7 @@ export function relatorioCarteira(c: Ctx, programaId?: string): Relatorio {
 
   return {
     titulo: programa ? `Relatório do programa ${programa.nome}` : 'Relatório do portfólio',
-    subtitulo: `${projetos.length} projetos aprovados`,
+    subtitulo: `${projetos.length} projetos aprovados${textoSituacoes(c)}`,
     destaques: [
       ['Em execução', String(ativos.length)],
       ['Finalizados', String(projetos.filter((p) => base.categoria(p) === 'finalizado').length)],
@@ -194,7 +218,7 @@ export function relatorioCarteira(c: Ctx, programaId?: string): Relatorio {
       ...(programa ? [['Hard saving', moedaCurta(hard)] as [string, string]] : [['ROI do VMO', `${roi(c, hard).toLocaleString('pt-BR', { maximumFractionDigits: 2 })}x (meta ${metaRoi.toLocaleString('pt-BR')}x)`] as [string, string]]),
     ],
     graficos,
-    tabelas: [{ nome: 'Projetos', titulo: 'Projetos', colunas, linhas, vazio: 'Nenhum projeto aprovado.' }],
+    tabelas: [{ nome: 'Projetos', titulo: 'Projetos', colunas, linhas, vazio: 'Nenhum projeto nesse filtro.', grupos: programa ? undefined : projetos.map((p) => base.programa(p.programaId)?.nome ?? 'Sem programa') }],
   };
 }
 
@@ -344,7 +368,7 @@ export function relatorioProjeto(c: Ctx, p: Projeto, registros: Registro[]): Rel
 /** KPIs de benefício da carteira e benefício financeiro mês a mês. */
 export function relatorioBeneficios(c: Ctx, programaId?: string): Relatorio {
   const { base, ind } = c;
-  const projetos = base.projetos.filter((p) => p.aprovacao === 'aprovado' && (!programaId || p.programaId === programaId));
+  const projetos = base.projetos.filter((p) => noFiltro(c, p) && (!programaId || p.programaId === programaId));
   const porId = new Map(projetos.map((p) => [p.id, p]));
   const ref = hoje().slice(0, 7);
   const kpis = ind.kpis.filter((k) => porId.has(k.projetoId)).sort((a, b) => a.codigo.localeCompare(b.codigo, 'pt-BR', { numeric: true }));
@@ -364,7 +388,7 @@ export function relatorioBeneficios(c: Ctx, programaId?: string): Relatorio {
 
   return {
     titulo: programaId ? `Benefícios do programa ${base.programa(programaId)?.nome}` : 'Relatório de benefícios',
-    subtitulo: `${kpis.length} KPIs em ${new Set(kpis.map((k) => k.projetoId)).size} projetos`,
+    subtitulo: `${kpis.length} KPIs em ${new Set(kpis.map((k) => k.projetoId)).size} projetos${textoSituacoes(c)}`,
     destaques: [
       ['Benefício financeiro realizado', moedaCurta(realizado)],
       ['Meta financeira', moedaCurta(meta)],
@@ -414,7 +438,7 @@ export function relatorioBeneficios(c: Ctx, programaId?: string): Relatorio {
 export function relatorioPerformance(c: Ctx): Relatorio {
   const { base, ind } = c;
   const ref = hoje();
-  const aprovados = base.projetos.filter((p) => p.aprovacao === 'aprovado');
+  const aprovados = base.projetos.filter((p) => noFiltro(c, p));
   const idsAprovados = new Set(aprovados.map((p) => p.id));
   const liderDe = (projetoId: string) => base.projetos.find((p) => p.id === projetoId)?.liderId;
   const dados = base.pessoas
@@ -446,7 +470,7 @@ export function relatorioPerformance(c: Ctx): Relatorio {
   const nomes = dados.map((d) => d.nome.split(' ')[0]);
   return {
     titulo: 'Performance dos colaboradores',
-    subtitulo: `Projetos aprovados em execução ou finalizados · horas de ${c.ano} · visão restrita ao gestor`,
+    subtitulo: `Projetos aprovados em execução ou finalizados · horas de ${c.ano} · visão restrita ao gestor${textoSituacoes(c)}`,
     destaques: [
       ['Pessoas com atividade', String(dados.length)],
       ['Tarefas atrasadas', String(dados.reduce((a, d) => a + d.atrasadas, 0))],

@@ -7,6 +7,8 @@ export const pode = {
   aprovar: (u?: Pessoa) => u?.perfil === 'gestor',
   criarProjeto: (u?: Pessoa) => u?.perfil === 'gestor' || u?.perfil === 'lider',
   gerenciarDados: (u?: Pessoa) => u?.perfil === 'gestor',
+  /** Mudar o status do projeto (inclusive cancelar) e excluir: só o coordenador (gestor). */
+  cancelarOuExcluir: (u?: Pessoa) => u?.perfil === 'gestor',
 
   /** Ficha completa: gestor sempre; líder só no próprio projeto já aprovado. */
   editarProjeto: (u: Pessoa | undefined, p: Projeto) =>

@@ -9,12 +9,17 @@ import { formatarData, hoje, nomePessoa, somarDias } from '../../domain/rules';
 import { ETAPA_GERAL, type Entregavel, type Projeto, type Registro, type Revisao, type TipoRegistro } from '../../domain/types';
 import { avisar, Modal } from '../../ui/componentes';
 import { Revisoes, SIT_ENTREGAVEL } from './AbaEtapas';
+import { BotaoElaborar } from './documento/BotaoElaborar';
+import { MODELOS } from '../../domain/documentos';
+import { abrirDocumento } from '../../data/documentos';
+import { useNavigate, useSearchParams } from 'react-router';
 
 const TIPO: Record<TipoRegistro, string> = { ata: 'Ata de reunião', nota: 'Nota' };
 
 /** Diário do projeto: atas, notas e todos os documentos (entregáveis das etapas e documentos gerais). */
 export function AbaRegistros({ base, projeto }: { base: Base; projeto: Projeto }) {
-  const [visao, setVisao] = useState<'registros' | 'documentos'>('registros');
+  const [busca] = useSearchParams();
+  const [visao, setVisao] = useState<'registros' | 'documentos'>(busca.get('ver') === 'documentos' ? 'documentos' : 'registros');
   return (
     <>
       <div className="filtros" style={{ marginBottom: 14 }}>
@@ -32,7 +37,7 @@ export function AbaRegistros({ base, projeto }: { base: Base; projeto: Projeto }
   );
 }
 
-function podeRegistrar(u: ReturnType<typeof useSessao>['usuario'], p: Projeto) {
+export function podeRegistrar(u: ReturnType<typeof useSessao>['usuario'], p: Projeto) {
   return pode.editarProjeto(u, p) || (!!u && p.equipe.some((m) => m.pessoaId === u.id));
 }
 
@@ -190,6 +195,7 @@ function FormRegistro({ registro, novo, onFechar }: { registro: Registro; novo: 
 
 function Documentos({ base, projeto }: { base: Base; projeto: Projeto }) {
   const { usuario } = useSessao();
+  const navigate = useNavigate();
   const entregaveis = (useTabela<Entregavel>('entregaveis') ?? []).filter((e) => e.projetoId === projeto.id);
   const revisoes = useTabela<Revisao>('revisoes') ?? [];
   const [revisando, setRevisando] = useState<Entregavel | null>(null);
@@ -210,6 +216,15 @@ function Documentos({ base, projeto }: { base: Base; projeto: Projeto }) {
       'criar',
     );
   const gravar = (e: Entregavel, m: Partial<Entregavel>) => usuario && salvar('entregaveis', { ...e, ...m }, usuario.id);
+  // Documento da plataforma fora dos mínimos da etapa: vira documento geral com o nome do modelo.
+  const elaborar = async (modeloId: string) => {
+    if (!usuario) return;
+    const m = MODELOS.find((x) => x.id === modeloId)!;
+    const e: Entregavel = { id: novoId(), projetoId: projeto.id, etapaId: ETAPA_GERAL, nome: m.nome, obrigatorio: false, situacao: 'em_elaboracao', responsavelId: usuario.id, ordem: gerais.length + 1 };
+    await salvar('entregaveis', e, usuario.id, 'criar');
+    const id = await abrirDocumento(base, projeto, m.id, usuario, e);
+    navigate(`/projeto/${projeto.id}/documento/${id}`);
+  };
 
   return (
     <div className="card tabela-wrap">
@@ -217,9 +232,19 @@ function Documentos({ base, projeto }: { base: Base; projeto: Projeto }) {
         <h2>Documentos do projeto</h2>
         <span className="fraco" style={{ fontSize: 12 }}>Entregáveis das etapas e documentos gerais, com revisões</span>
         {editor && (
-          <button className="btn prim peq" style={{ marginLeft: 'auto' }} onClick={novo}>
-            <FilePlus2 size={14} /> Documento geral
-          </button>
+          <span style={{ marginLeft: 'auto', display: 'flex', gap: 8 }}>
+            <select aria-label="Elaborar documento na plataforma" value="" onChange={(x) => x.target.value && elaborar(x.target.value)} style={{ width: 'auto' }}>
+              <option value="">Elaborar documento…</option>
+              {MODELOS.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.nome}
+                </option>
+              ))}
+            </select>
+            <button className="btn prim peq" onClick={novo}>
+              <FilePlus2 size={14} /> Documento geral
+            </button>
+          </span>
         )}
       </div>
       <table className="tabela">
@@ -270,6 +295,7 @@ function Documentos({ base, projeto }: { base: Base; projeto: Projeto }) {
                   {ultima ? `Rev. ${String(ultima.numero).padStart(2, '0')} · ${formatarData(ultima.data)}` : <span className="fraco">—</span>}
                 </td>
                 <td style={{ whiteSpace: 'nowrap', textAlign: 'right' }}>
+                  <BotaoElaborar base={base} projeto={projeto} entregavel={e} podeEditar={editor} />{' '}
                   <button className="btn peq" onClick={() => setRevisando(e)}>
                     <Plus size={14} /> Revisões{revs.length ? ` (${revs.length})` : ''}
                   </button>{' '}

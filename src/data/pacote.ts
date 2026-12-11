@@ -6,7 +6,7 @@ import { comSubprojetos } from '../domain/pacote';
 import { contagemVazia, excluidosDesde, mesclarRegistros, type ComCarimbo, type Contagem } from '../domain/mesclar';
 import { semCarimbo } from './carimbo';
 import { proximoCodigo } from '../domain/rules';
-import type { PontoAtencao, StatusSemanal, Lookup, Apontamento, CustoDireto, Entregavel, EtapaProjeto, Kpi, Medicao, Pessoa, Projeto, Registro, Revisao, Tarefa } from '../domain/types';
+import type { Formulario, FormularioVersao, PontoAtencao, StatusSemanal, Lookup, Apontamento, CustoDireto, Entregavel, EtapaProjeto, Kpi, Medicao, Pessoa, Projeto, Registro, Revisao, Tarefa } from '../domain/types';
 
 export interface PacoteProjetos {
   formato: 'vmo-pacote';
@@ -27,6 +27,9 @@ export interface PacoteProjetos {
     /** Pacotes da versão inc7 ou anterior não trazem. */
     statusSemanais?: StatusSemanal[];
     riscos?: PontoAtencao[];
+    /** Pacotes até a inc9 não trazem. */
+    formularios?: Formulario[];
+    formulariosHist?: FormularioVersao[];
     /** Cadastros de apoio: entram só se não existirem no destino (nunca sobrescrevem). */
     pessoas?: Pessoa[];
     lookups?: Lookup[];
@@ -36,7 +39,7 @@ export interface PacoteProjetos {
 }
 
 /** Tabelas ligadas ao projeto pelo campo projetoId. */
-const POR_PROJETO = ['etapasProjeto', 'tarefas', 'kpis', 'entregaveis', 'apontamentos', 'custos', 'registros', 'statusSemanais', 'riscos'] as const;
+const POR_PROJETO = ['etapasProjeto', 'tarefas', 'kpis', 'entregaveis', 'apontamentos', 'custos', 'registros', 'statusSemanais', 'riscos', 'formularios', 'formulariosHist'] as const;
 
 export function validarPacote(obj: unknown): obj is PacoteProjetos {
   const p = obj as PacoteProjetos;
@@ -71,6 +74,8 @@ export async function exportarPacote(ids: string[], autor: Pessoa): Promise<Paco
       registros: await de('registros'),
       statusSemanais: await de('statusSemanais'),
       riscos: await de('riscos'),
+      formularios: await de('formularios'),
+      formulariosHist: await de('formulariosHist'),
       // Sem valor de HH: dado restrito ao gestor.
       pessoas: (await db.pessoas.toArray()).map(({ valorHora: _v, ...p }) => p),
       lookups: await db.lookups.toArray(),

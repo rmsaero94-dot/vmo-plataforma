@@ -77,7 +77,7 @@ function NovoProjetoForm({ base }: { base: Base }) {
       )}
       <div className="card">
         <div className="card-corpo">
-          <FormProjeto base={base} valor={valor} onChange={setValor} erros={erros} podeStatus={usuario?.perfil === 'gestor'} programaFixo={!!pai} />
+          <FormProjeto base={base} valor={valor} onChange={setValor} erros={erros} podeStatus={pode.cancelarOuExcluir(usuario)} programaFixo={!!pai} />
           <div className="secao">
             <div className="rotulo" style={{ marginBottom: 10 }}>KPIs do projeto</div>
             <EditorKpis

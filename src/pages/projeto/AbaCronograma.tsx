@@ -17,8 +17,12 @@ interface Filtros {
   etapa: string;
   responsavel: string;
   status: string;
+  /** Período: data de referência (início ou fim planejado) entre "de" e "até". */
+  campoData: 'inicio' | 'fim';
+  de: string;
+  ate: string;
 }
-const SEM_FILTRO: Filtros = { texto: '', etapa: '', responsavel: '', status: '' };
+const SEM_FILTRO: Filtros = { texto: '', etapa: '', responsavel: '', status: '', campoData: 'inicio', de: '', ate: '' };
 
 export function AbaCronograma({ base, projeto, podeEditar }: { base: Base; projeto: Projeto; podeEditar: boolean }) {
   const { usuario } = useSessao();
@@ -48,9 +52,11 @@ export function AbaCronograma({ base, projeto, podeEditar }: { base: Base; proje
       (!texto || t.nome.toLowerCase().includes(texto)) &&
       (!filtros.etapa || (filtros.etapa === '-' ? !t.etapaId : t.etapaId === filtros.etapa)) &&
       (!filtros.responsavel || (filtros.responsavel === '-' ? !t.responsavelId : t.responsavelId === filtros.responsavel)) &&
-      (!filtros.status || status.get(t.id) === filtros.status),
+      (!filtros.status || status.get(t.id) === filtros.status) &&
+      (!filtros.de || t[filtros.campoData] >= filtros.de) &&
+      (!filtros.ate || t[filtros.campoData] <= filtros.ate),
   );
-  const filtrando = Object.values(filtros).some(Boolean);
+  const filtrando = !!(filtros.texto || filtros.etapa || filtros.responsavel || filtros.status || filtros.de || filtros.ate);
   const qtd = (st: StatusTarefa[]) => tarefas.filter((t) => st.includes(status.get(t.id)!)).length;
   const responsaveis = [...new Set(tarefas.map((t) => t.responsavelId).filter(Boolean) as string[])]
     .map((id) => ({ id, nome: base.pessoas.find((p) => p.id === id)?.nome ?? id }))
@@ -164,7 +170,20 @@ export function AbaCronograma({ base, projeto, podeEditar }: { base: Base; proje
                     <option value="-">Sem responsável</option>
                   </select>
                 </th>
-                <th colSpan={4} />
+                <th colSpan={4}>
+                  <div className="filtro-periodo">
+                    <select aria-label="Filtrar período por" value={filtros.campoData} onChange={(e) => filtrar({ campoData: e.target.value as Filtros['campoData'] })}>
+                      <option value="inicio">Início planejado</option>
+                      <option value="fim">Fim planejado</option>
+                    </select>
+                    <label>
+                      de <input type="date" aria-label="Data inicial do período" value={filtros.de} onChange={(e) => filtrar({ de: e.target.value })} />
+                    </label>
+                    <label>
+                      até <input type="date" aria-label="Data final do período" value={filtros.ate} onChange={(e) => filtrar({ ate: e.target.value })} />
+                    </label>
+                  </div>
+                </th>
                 <th>
                   <select aria-label="Filtrar por status" value={filtros.status} onChange={(e) => filtrar({ status: e.target.value })}>
                     <option value="">Todos</option>

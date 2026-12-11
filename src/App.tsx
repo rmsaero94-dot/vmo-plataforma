@@ -1,4 +1,5 @@
 import { createHashRouter, RouterProvider } from 'react-router';
+import { DocumentoPage } from './pages/projeto/documento/DocumentoPage';
 import { SessaoProvider } from './session/sessao';
 import { TemaProvider } from './session/tema';
 import { Dashboard } from './pages/Dashboard';
@@ -26,6 +27,7 @@ const router = createHashRouter([
       { path: 'portfolio', element: <Portfolio /> },
       { path: 'programa/:id', element: <Programa /> },
       { path: 'projeto/:id', element: <ProjetoPage /> },
+      { path: 'projeto/:id/documento/:docId', element: <DocumentoPage /> },
       { path: 'novo', element: <NovoProjeto /> },
       { path: 'relatorios', element: <Relatorios /> },
       { path: 'aprovacoes', element: <Aprovacoes /> },
