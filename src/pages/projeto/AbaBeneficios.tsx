@@ -1,3 +1,4 @@
+import { ehHora, formatarHoras, lerValorKpi, textoValorKpi } from '../../domain/horas';
 import { useMemo } from 'react';
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import type { EChartsOption } from 'echarts';
@@ -45,12 +46,11 @@ function CartaoKpi({ base, kpi, medicoes, inicio, podeEditar }: { base: Base; kp
   const gravar = (mes: string, texto: string) => {
     if (!usuario) return;
     const id = `${kpi.id}-${mes}`;
-    const t = texto.trim().replace(/\./g, '').replace(',', '.');
-    if (!t) {
+    const v = lerValorKpi(texto, kpi.unidade);
+    if (v === undefined) {
       if (valorDe(mes) !== undefined) excluir('medicoes', id, usuario.id);
       return;
     }
-    const v = Number(t);
     if (Number.isNaN(v) || v === valorDe(mes)) return;
     salvar('medicoes', { id, kpiId: kpi.id, mes, valor: v } satisfies Medicao, usuario.id, 'alterar', kpi.codigo);
   };
@@ -77,10 +77,10 @@ function CartaoKpi({ base, kpi, medicoes, inicio, podeEditar }: { base: Base; kp
     if (marcas.length) (series[0] as { markLine?: object }).markLine = { symbol: 'none', label: { formatter: '{b}', color: tinta }, data: marcas, lineStyle: { type: 'dashed' } };
     return {
       grid,
-      tooltip: { trigger: 'axis' },
+      tooltip: { trigger: 'axis', valueFormatter: (v) => (v == null ? '—' : formatarValor(Number(v), kpi.unidade)) },
       legend: { show: kpi.agregacao === 'soma', right: 0, top: 0, textStyle: { color: tinta } },
       xAxis: { type: 'category', data: meses.map(rotuloMes), ...eixo, splitLine: { show: false } },
-      yAxis: { type: 'value', ...eixo },
+      yAxis: { type: 'value', ...eixo, axisLabel: { ...eixo.axisLabel, formatter: (v: number) => (ehHora(kpi.unidade) ? formatarHoras(v) : v.toLocaleString('pt-BR')) } },
       series,
     };
   }, [meses.join(), medicoes, kpi]);
@@ -127,7 +127,8 @@ function CartaoKpi({ base, kpi, medicoes, inicio, podeEditar }: { base: Base; kp
                       <td key={m} style={{ minWidth: 86 }}>
                         <input
                           key={`${m}-${valorDe(m) ?? ''}`}
-                          defaultValue={valorDe(m)?.toLocaleString('pt-BR') ?? ''}
+                          defaultValue={textoValorKpi(valorDe(m), kpi.unidade)}
+                          placeholder={ehHora(kpi.unidade) ? '00:00' : undefined}
                           disabled={!podeEditar}
                           inputMode="decimal"
                           aria-label={`${kpi.codigo} ${rotuloMes(m)}`}

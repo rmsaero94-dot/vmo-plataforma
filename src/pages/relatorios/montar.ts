@@ -1,3 +1,4 @@
+import { ehHora, formatarHoras } from '../../domain/horas';
 import { abertos, criticidade, TAG_CRITICIDADE, TIPO_PONTO } from '../../domain/status';
 // Monta os relatórios como dados neutros (destaques, gráficos e tabelas). A mesma estrutura vira tela, PDF (impressão) e Excel.
 import type { Base } from '../../data/useBase';
@@ -222,7 +223,7 @@ function linhaKpi(c: Ctx, k: Kpi, codigoProjeto?: string) {
     ...(codigoProjeto !== undefined ? [codigoProjeto] : []),
     k.codigo, k.nome, c.base.lista('tipoKpi').find((t) => t.id === k.tipoId)?.nome ?? '', k.unidade,
     k.sentido === 'maior' ? 'Maior é melhor' : 'Menor é melhor',
-    k.linhaBase, k.minimo, k.meta, k.superacao, d.realizado, d.atingimento, d.faixa && ROTULO_FAIXA[d.faixa], d.meses,
+    ...[k.linhaBase, k.minimo, k.meta, k.superacao, d.realizado].map((v) => (v !== undefined && ehHora(k.unidade) ? formatarHoras(v) : v)), d.atingimento, d.faixa && ROTULO_FAIXA[d.faixa], d.meses,
     d.ultimoMes ? `${d.ultimoMes.slice(5)}/${d.ultimoMes.slice(0, 4)}` : '',
   ];
 }

@@ -61,18 +61,6 @@ export function Carteira({ base, ind, projetos, programa }: { base: Base; ind: I
     const { grid, eixo, tinta } = eixos();
     const eps = base.etapasProjeto.filter((e) => ids.has(e.projetoId));
     const meses = Array.from({ length: 12 }, (_, i) => `${anoCarteira(eps)}-${String(i + 1).padStart(2, '0')}`);
-    const gates: EChartsOption = {
-      grid: { ...grid, top: 34 },
-      tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
-      legend: { right: 0, top: 0, textStyle: { color: tinta }, itemWidth: 10, itemHeight: 10 },
-      xAxis: { type: 'category', data: meses.map(rotuloMes), ...eixo, splitLine: { show: false } },
-      yAxis: { type: 'value', minInterval: 1, ...eixo },
-      series: [
-        { type: 'bar', name: 'Planejados', barMaxWidth: 16, itemStyle: { color: CORES.cinza, borderRadius: [3, 3, 0, 0] }, data: meses.map((m) => eps.filter((e) => e.fimPlanejado?.startsWith(m)).length) },
-        { type: 'bar', name: 'Aprovados', barMaxWidth: 16, itemStyle: { color: CORES.verde, borderRadius: [3, 3, 0, 0] }, data: meses.map((m) => eps.filter((e) => e.situacao === 'aprovada' && e.fimReal?.startsWith(m)).length) },
-      ],
-    };
-
     const porMes = beneficioMensal(kpis, ind.medicoes, base.lista('tipoKpi'));
     let acum = 0;
     const acumulado = meses.map((m) => (m <= hoje().slice(0, 7) ? (acum += porMes.get(m) ?? 0) : null));
@@ -109,7 +97,7 @@ export function Carteira({ base, ind, projetos, programa }: { base: Base; ind: I
     const porEtapa: EChartsOption = {
       grid,
       tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
-      xAxis: { type: 'category', data: etapasProg.map((e) => e.codigo), ...eixo, splitLine: { show: false } },
+      xAxis: { type: 'category', data: etapasProg.map((e) => e.codigo), ...eixo, axisLabel: { ...eixo.axisLabel, interval: 0 }, splitLine: { show: false } },
       yAxis: { type: 'value', minInterval: 1, ...eixo },
       series: [
         {
@@ -123,35 +111,38 @@ export function Carteira({ base, ind, projetos, programa }: { base: Base; ind: I
     const rede = redeCarteira(base, carteira, tinta);
     const porUnidade = unidadeSetor(base, t.aprovados);
     const diretoria = porDiretoria(base, t.aprovados);
-    return { gates, beneficio, temBeneficio, porObjetivo, porEtapa, porUnidade, diretoria, rede, progEtapas, ano: meses[0].slice(0, 4) };
+    return { beneficio, temBeneficio, porObjetivo, porEtapa, porUnidade, diretoria, rede, progEtapas, ano: meses[0].slice(0, 4) };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [base, ind, projetos, programa]);
 
   return (
     <div style={{ display: 'grid', gap: 16 }}>
-      <div className="grade c6">
-        <KpiCard rotulo="Em execução" valor={t.ativos.length} nota={`${t.aprovados.length} na carteira`} icone={<Activity size={16} />} />
-        <KpiCard rotulo="Backlog" valor={t.backlog.length} nota="Aguardando início" icone={<Archive size={16} />} />
-        <KpiCard rotulo="Finalizados" valor={t.finalizados.length} nota="No período da carteira" icone={<CheckCircle2 size={16} />} />
+      <div className="grade c6 faixa-kpi">
+        <KpiCard compacto rotulo="Em execução" valor={t.ativos.length} nota={`de ${t.aprovados.length}`} icone={<Activity size={15} />} />
+        <KpiCard compacto rotulo="Backlog" valor={t.backlog.length} nota="a iniciar" icone={<Archive size={16} />} />
+        <KpiCard compacto rotulo="Finalizados" valor={t.finalizados.length} nota="no período" icone={<CheckCircle2 size={16} />} />
         <KpiCard
-          rotulo="Aderência a prazo"
+          compacto
+          rotulo="Aderência"
           valor={pct(aderencia)}
-          nota={`${t.gatesNoPrazo} de ${t.gatesDevidos} gates devidos`}
+          nota={`${t.gatesNoPrazo}/${t.gatesDevidos} gates`}
           icone={<Timer size={16} />}
           estado={aderencia === undefined ? undefined : aderencia >= 0.9 ? 'ok' : aderencia >= 0.8 ? 'warn' : 'bad'}
           barra={aderencia}
         />
         <KpiCard
-          rotulo="Benefício financeiro"
+          compacto
+          rotulo="Benefício"
           valor={moedaCurta(t.beneficio)}
-          nota={t.beneficioMeta ? `Meta ${moedaCurta(t.beneficioMeta)}` : 'Sem metas financeiras'}
+          nota={t.beneficioMeta ? `meta ${moedaCurta(t.beneficioMeta)}` : 'sem meta'}
           icone={<CircleDollarSign size={16} />}
           barra={t.beneficioMeta ? t.beneficio / t.beneficioMeta : undefined}
         />
         <KpiCard
-          rotulo="ROI do VMO"
+          compacto
+          rotulo="ROI"
           valor={`${roi.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}x`}
-          nota={`Meta ${metaRoi.toLocaleString('pt-BR')}x · hard saving ÷ custo`}
+          nota={`meta ${metaRoi.toLocaleString('pt-BR')}x`}
           icone={<Gauge size={16} />}
           estado={!t.hardSaving ? undefined : roi >= metaRoi ? 'ok' : roi >= metaRoi * 0.7 ? 'warn' : 'bad'}
           barra={metaRoi ? roi / metaRoi : undefined}
@@ -168,20 +159,14 @@ export function Carteira({ base, ind, projetos, programa }: { base: Base; ind: I
         </div>
       )}
 
-      <div className="grade c2">
-        <Painel titulo="Gates por mês" sub={`Planejados x aprovados em ${graficos.ano}`}>
-          <Grafico opcao={graficos.gates} altura={250} />
-        </Painel>
-        <Painel titulo="Benefício financeiro" sub="Lançamentos mensais dos KPIs financeiros">
+      <div className="grade c3">
+        <Painel titulo="Benefício financeiro">
           {graficos.temBeneficio ? <Grafico opcao={graficos.beneficio} altura={250} /> : <div className="vazio" style={{ height: 250, display: 'grid', placeItems: 'center' }}>Ainda sem lançamentos de KPIs financeiros.</div>}
         </Painel>
-      </div>
-
-      <div className="grade c2">
         <Painel titulo="Projetos por objetivo estratégico">
           <Grafico opcao={graficos.porObjetivo} altura={250} />
         </Painel>
-        <Painel titulo={`Etapa atual · ${graficos.progEtapas?.nome ?? ''}`} sub="Projetos em execução">
+        <Painel titulo={`Etapa atual · ${graficos.progEtapas?.nome ?? ''}`}>
           <Grafico opcao={graficos.porEtapa} altura={250} />
         </Painel>
       </div>

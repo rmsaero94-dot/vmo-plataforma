@@ -8,6 +8,7 @@ export function KpiCard({
   icone,
   estado,
   barra,
+  compacto,
 }: {
   rotulo: string;
   valor: ReactNode;
@@ -15,7 +16,27 @@ export function KpiCard({
   icone?: ReactNode;
   estado?: 'ok' | 'warn' | 'bad';
   barra?: number;
+  /** Faixa horizontal baixa (topo do dashboard). */
+  compacto?: boolean;
 }) {
+  if (compacto)
+    return (
+      <div className={`card kpi-card compacto ${estado ?? ''}`} title={typeof nota === 'string' ? nota : undefined}>
+        {icone && <span className="icone">{icone}</span>}
+        <div className="txt">
+          <span className="rotulo">{rotulo}</span>
+          <div className="linha">
+            <span className="valor num">{valor}</span>
+            {nota && <span className="nota">{nota}</span>}
+          </div>
+        </div>
+        {barra !== undefined && (
+          <div className="barra">
+            <span style={{ width: `${Math.max(0, Math.min(1, barra)) * 100}%`, background: estado === 'bad' ? 'var(--bad)' : estado === 'warn' ? 'var(--warn)' : 'var(--ok)' }} />
+          </div>
+        )}
+      </div>
+    );
   return (
     <div className={`card kpi-card ${estado ?? ''}`}>
       <div className="topo-kpi">

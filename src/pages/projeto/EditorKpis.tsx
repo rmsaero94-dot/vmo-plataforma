@@ -1,3 +1,4 @@
+import { ehHora, formatarHoras, lerValorKpi, textoValorKpi } from '../../domain/horas';
 import { gerarId } from '../../domain/id';
 import { useState } from 'react';
 import { ArrowDown, ArrowUp, Pencil, Plus, Trash2 } from 'lucide-react';
@@ -10,6 +11,7 @@ export const AGREGACAO: Record<Agregacao, string> = { soma: 'Soma (acumulado)', 
 
 export function formatarValor(v: number | undefined, unidade: string): string {
   if (v === undefined || Number.isNaN(v)) return '—';
+  if (ehHora(unidade)) return formatarHoras(v);
   if (unidade === 'R$') return v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
   const n = v.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
   return unidade === '%' ? `${n}%` : unidade ? `${n} ${unidade}` : n;
@@ -122,7 +124,7 @@ function FormKpi({ base, kpi, onFechar, onSalvar }: { base: Base; kpi: Kpi; onFe
   const [erro, setErro] = useState('');
   const [erroFaixa, setErroFaixa] = useState('');
   const set = <C extends keyof Kpi>(c: C, v: Kpi[C]) => setK({ ...k, [c]: v });
-  const numero = (s: string) => (s.trim() === '' ? undefined : Number(s.replace(',', '.')));
+  const numero = (s: string) => lerValorKpi(s, k.unidade);
   const tipos = base.lista('tipoKpi').filter((t) => t.ativo || t.id === k.tipoId);
   const tipo = base.lookups.find((l) => l.id === k.tipoId);
 
@@ -174,7 +176,7 @@ function FormKpi({ base, kpi, onFechar, onSalvar }: { base: Base; kpi: Kpi; onFe
         </label>
         <label className="campo">
           <span>Unidade de medida</span>
-          <input list="unidades-kpi" value={k.unidade} onChange={(e) => set('unidade', e.target.value)} placeholder="%, R$, h, t/h, dias…" />
+          <input list="unidades-kpi" value={k.unidade} onChange={(e) => set('unidade', e.target.value)} placeholder="%, R$, h (00:00), t/h, dias…" />
           <datalist id="unidades-kpi">
             {['%', 'R$', 'h', 'dias', 't', 't/h', 'm³', 'un', 'veículos/h'].map((u) => (
               <option key={u} value={u} />
@@ -200,20 +202,20 @@ function FormKpi({ base, kpi, onFechar, onSalvar }: { base: Base; kpi: Kpi; onFe
         </label>
         <label className="campo">
           <span>Linha de base</span>
-          <input inputMode="decimal" defaultValue={k.linhaBase ?? ''} onChange={(e) => set('linhaBase', numero(e.target.value))} disabled={!!tipo?.financeiro} placeholder={tipo?.financeiro ? 'Ganho parte de zero' : ''} />
+          <input inputMode="decimal" defaultValue={textoValorKpi(k.linhaBase, k.unidade)} onChange={(e) => set('linhaBase', numero(e.target.value))} disabled={!!tipo?.financeiro} placeholder={tipo?.financeiro ? 'Ganho parte de zero' : ''} />
         </label>
         <label className="campo">
           <span>Mínimo</span>
-          <input inputMode="decimal" defaultValue={k.minimo ?? ''} onChange={(e) => (set('minimo', numero(e.target.value)), setErroFaixa(''))} placeholder="Aceitável (amarelo)" />
+          <input inputMode="decimal" defaultValue={textoValorKpi(k.minimo, k.unidade)} onChange={(e) => (set('minimo', numero(e.target.value)), setErroFaixa(''))} placeholder="Aceitável (amarelo)" />
         </label>
         <label className="campo">
           <span>Meta</span>
-          <input inputMode="decimal" defaultValue={k.meta ?? ''} onChange={(e) => (set('meta', numero(e.target.value)), setErroFaixa(''))} placeholder={tipo?.financeiro ? 'Ganho em 12 meses' : ''} />
+          <input inputMode="decimal" defaultValue={textoValorKpi(k.meta, k.unidade)} onChange={(e) => (set('meta', numero(e.target.value)), setErroFaixa(''))} placeholder={tipo?.financeiro ? 'Ganho em 12 meses' : ''} />
           {erroFaixa && <small className="erro">{erroFaixa}</small>}
         </label>
         <label className="campo">
           <span>Superação</span>
-          <input inputMode="decimal" defaultValue={k.superacao ?? ''} onChange={(e) => (set('superacao', numero(e.target.value)), setErroFaixa(''))} placeholder="Desafio" />
+          <input inputMode="decimal" defaultValue={textoValorKpi(k.superacao, k.unidade)} onChange={(e) => (set('superacao', numero(e.target.value)), setErroFaixa(''))} placeholder="Desafio" />
         </label>
         <label className="campo">
           <span>Responsável pela medição</span>

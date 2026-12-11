@@ -498,3 +498,14 @@ input[type='checkbox'] { accent-color: var(--verde); width: 16px; height: 16px; 
 tr.apagada td { opacity: 0.55; }
 .corta3 { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .card.clicavel { cursor: pointer; }
+
+/* Indicadores compactos (faixa do topo do dashboard) */
+.kpi-card.compacto { flex-direction: row; align-items: center; gap: 10px; padding: 9px 12px 11px; }
+.kpi-card.compacto .icone { margin: 0; width: 28px; height: 28px; border-radius: 8px; }
+.kpi-card.compacto .txt { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.kpi-card.compacto .rotulo { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kpi-card.compacto .linha { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+.kpi-card.compacto .valor { font-size: 18px; white-space: nowrap; }
+.kpi-card.compacto .nota { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kpi-card.compacto .barra { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; margin: 0; border-radius: 0; }
+.grade.faixa-kpi { gap: 10px; }
