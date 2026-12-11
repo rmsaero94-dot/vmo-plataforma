@@ -13,6 +13,7 @@ npm install
 npm run dev      # desenvolvimento em http://localhost:5173
 npm test         # regras de negócio (datas dos gates, farol, códigos)
 npm run build    # gera a pasta dist/ para publicar
+npm run build:arquivo  # gera dist-arquivo/vmo-plataforma.html, um arquivo só que abre com duplo clique
 ```
 
 A pasta `dist/` é estática: abre em qualquer servidor web interno (IIS, nginx) sem configuração.

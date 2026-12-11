@@ -13,8 +13,20 @@ function semFontesExternas(): Plugin {
   };
 }
 
-export default defineConfig({
-  plugins: [semFontesExternas(), react()],
-  // Caminhos relativos: o build abre de qualquer pasta ou servidor.
-  base: './',
+export default defineConfig(({ mode }) => {
+  // Modo "arquivo": tudo num HTML só (imagens embutidas, sem divisão de código).
+  const arquivo = mode === 'arquivo';
+  return {
+    plugins: [semFontesExternas(), react()],
+    // Caminhos relativos: o build abre de qualquer pasta ou servidor.
+    base: './',
+    build: arquivo
+      ? {
+          outDir: 'dist-arquivo',
+          assetsInlineLimit: 10_000_000,
+          cssCodeSplit: false,
+          rolldownOptions: { output: { inlineDynamicImports: true } },
+        }
+      : undefined,
+  };
 });
