@@ -1,0 +1,101 @@
+import { useNavigate } from 'react-router';
+import { useBase } from '../data/useBase';
+import { useSessao } from '../session/sessao';
+import { formatarData, nomePessoa } from '../domain/rules';
+import type { Projeto } from '../domain/types';
+import { Carregando, Farol, TagPrograma } from '../ui/componentes';
+
+export function MinhaMesa() {
+  const base = useBase();
+  const { usuario } = useSessao();
+  const navigate = useNavigate();
+  if (!base || !usuario) return <Carregando />;
+
+  const gestor = usuario.perfil === 'gestor';
+  const meus = base.projetos.filter((p) =>
+    gestor ? p.aprovacao === 'aprovado' : usuario.perfil === 'sponsor' ? p.sponsorId === usuario.id : p.liderId === usuario.id || p.equipeIds.includes(usuario.id),
+  );
+  const ativos = meus.filter((p) => p.aprovacao === 'aprovado' && base.categoria(p) === 'ativo');
+  const criticos = ativos.filter((p) => base.farol(p) === 'vermelho');
+  const atencao = ativos.filter((p) => base.farol(p) === 'amarelo');
+  const propostas = base.projetos.filter((p) => p.aprovacao !== 'aprovado' && (gestor ? p.aprovacao === 'pendente' : p.criadoPor === usuario.id));
+  const gatesAguardando = base.etapasProjeto.filter(
+    (ep) => ep.situacao === 'aguardando_aprovacao' && (gestor || meus.some((p) => p.id === ep.projetoId)),
+  );
+
+  const cartoes: [string, number][] = [
+    ['Projetos em execução', ativos.length],
+    ['Críticos', criticos.length],
+    ['Em atenção', atencao.length],
+    [gestor ? 'Aguardando sua aprovação' : 'Propostas em análise', propostas.length + (gestor ? gatesAguardando.length : 0)],
+  ];
+
+  const tabela = (lista: Projeto[], vazio: string) => (
+    <table className="tabela">
+      <tbody>
+        {lista.map((p) => (
+          <tr key={p.id} className="clicavel" onClick={() => navigate(`/projeto/${p.id}`)}>
+            <td style={{ width: 90 }}>
+              <TagPrograma programa={base.programa(p.programaId)} />
+            </td>
+            <td className="codigo" style={{ width: 80 }}>
+              {p.codigo}
+            </td>
+            <td className="quebra">{p.nome}</td>
+            <td style={{ color: 'var(--grey)' }}>{nomePessoa(base.pessoas, p.liderId)}</td>
+            <td className="num" style={{ width: 100 }}>
+              {formatarData(p.fimPlanejado)}
+            </td>
+            <td style={{ width: 40 }}>
+              {p.aprovacao === 'aprovado' ? <Farol valor={base.farol(p)} /> : <span className="tag alerta">{p.aprovacao === 'pendente' ? 'Pendente' : 'Devolvido'}</span>}
+            </td>
+          </tr>
+        ))}
+        {!lista.length && (
+          <tr>
+            <td className="vazio">{vazio}</td>
+          </tr>
+        )}
+      </tbody>
+    </table>
+  );
+
+  const comGate = [...new Set(gatesAguardando.map((g) => g.projetoId))]
+    .map((id) => base.projetos.find((p) => p.id === id))
+    .filter(Boolean) as Projeto[];
+
+  return (
+    <>
+      <div className="cabecalho">
+        <div>
+          <h1>Minha mesa</h1>
+          <div className="sub">{new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}</div>
+        </div>
+      </div>
+      <div className="grade c4" style={{ marginBottom: 20 }}>
+        {cartoes.map(([r, v]) => (
+          <div key={r} className="card card-corpo">
+            <div style={{ color: 'var(--grey)', fontSize: 13 }}>{r}</div>
+            <div className="num" style={{ fontSize: 28, fontWeight: 600, marginTop: 6 }}>
+              {v}
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="grade c2">
+        <div className="card">
+          <div className="card-topo">
+            <h2>{gestor ? 'Pedem decisão' : 'Minhas propostas'}</h2>
+          </div>
+          {tabela([...propostas, ...(gestor ? comGate : [])], gestor ? 'Nada aguardando aprovação.' : 'Nenhuma proposta em análise.')}
+        </div>
+        <div className="card">
+          <div className="card-topo">
+            <h2>{gestor ? 'Críticos e em atenção' : usuario.perfil === 'sponsor' ? 'Projetos que patrocino' : 'Meus projetos'}</h2>
+          </div>
+          {tabela(gestor ? [...criticos, ...atencao] : ativos, gestor ? 'Nenhum projeto fora do prazo.' : 'Nenhum projeto em execução.')}
+        </div>
+      </div>
+    </>
+  );
+}

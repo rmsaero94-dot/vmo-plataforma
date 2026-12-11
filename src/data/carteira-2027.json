@@ -1,0 +1,391 @@
+{
+ "vetor": [
+  {
+   "code": "VET-01",
+   "name": "ERP back-office",
+   "leader": "Camila Braga",
+   "start": "2027-01-01",
+   "end": "2027-07-01",
+   "objective": "Implantar um sistema ERP integrado para centralizar e padronizar os processos de gestão da empresa, promovendo maior eficiência operacional, confiabilidade das informações, rastreabilidade dos processos e controle gerencial. Reduzir atividades manuais e retrabalhos, aumentar a produtividade e fornecer informações estruturadas para apoiar a tomada de decisão.",
+   "kpis": "Força de Trabalho Liberada\nAderência a Prazo, custo, escopo",
+   "sponsor": "Ricardo Barros",
+   "status": "Em andamento",
+   "farol": "Verde",
+   "obs": ""
+  },
+  {
+   "code": "VET-02",
+   "name": "Digitalização do Planejamento Operacional",
+   "leader": "Melannie Sena",
+   "start": "2027-01-01",
+   "end": "2027-12-31",
+   "objective": "Desenvolver uma solução web para planejar, controlar e antecipar as operações dos Terminais AGEO.",
+   "kpis": "Força de Trabalho Liberada\nAderência a Prazo, custo, escopo\nEficiência Operacional (Giro)\nTaxa de ocupação",
+   "sponsor": "Cauim Lopes",
+   "status": "Proposto",
+   "farol": "Não iniciado",
+   "obs": ""
+  },
+  {
+   "code": "VET-03",
+   "name": "Jornada Data-Driven",
+   "leader": "Richelmy Sanches",
+   "start": "2027-01-01",
+   "end": "2027-12-31",
+   "objective": "Estruturar e consolidar uma cultura orientada a dados (Data-Driven), desenvolvendo a governança, a arquitetura e a capacidade analítica da empresa. Promover a integração, qualidade e disponibilidade das informações, transformando dados em indicadores, análises e inteligência para apoiar a tomada de decisão, otimizar processos, identificar oportunidades e gerar valor para o negócio.",
+   "kpis": "Cobertura de dados governados\nIndicadores automatizados\nGanhos R$ provenientes de análises\nÍndice de qualidade dos dados",
+   "sponsor": "Roberta Serafim",
+   "status": "Proposto",
+   "farol": "Não iniciado",
+   "obs": ""
+  },
+  {
+   "code": "VET-04",
+   "name": "Digitalização de Processos de Suporte (RH - Segurança)",
+   "leader": "Isabella Gonzaga",
+   "start": "2027-01-01",
+   "end": "2027-12-31",
+   "objective": "Digitalizar, automatizar e padronizar os processos das áreas de Recursos Humanos e Segurança, reduzindo atividades manuais, retrabalhos e controles descentralizados. Promover maior agilidade, rastreabilidade, confiabilidade das informações e eficiência na gestão dos processos de suporte.",
+   "kpis": "Força de Trabalho Liberada\nAderência a Prazo, custo, escopo\nProcessos Digitalizados\nRedução de erros e retrabalhos",
+   "sponsor": "Roberta Serafim",
+   "status": "Proposto",
+   "farol": "Não iniciado",
+   "obs": ""
+  },
+  {
+   "code": "VET-05",
+   "name": "OBZ Contratos",
+   "leader": "Camila Braga",
+   "start": "2027-06-01",
+   "end": "2027-12-31",
+   "objective": "Revisar e otimizar a carteira de contratos da empresa por meio de uma abordagem de Orçamento Base Zero (OBZ), avaliando a real necessidade, escopo, utilização, custos e benefícios de cada contratação. Identificar oportunidades de redução de despesas, renegociação, redimensionamento e eliminação de gastos, assegurando maior eficiência na alocação dos recursos e aderência às necessidades do negócio.",
+   "kpis": "Economia gerada (R$)\nRedução do custo da carteira (%)\nContratos renegociados",
+   "sponsor": "Roberta Serafim",
+   "status": "Proposto",
+   "farol": "Não iniciado",
+   "obs": ""
+  },
+  {
+   "code": "VET-06",
+   "name": "Substituição de plataformas 3°",
+   "leader": "Especialista",
+   "start": "2027-07-01",
+   "end": "2027-12-31",
+   "objective": "Avaliar e substituir plataformas e soluções tecnológicas de terceiros por alternativas mais eficientes, integradas e economicamente sustentáveis, reduzindo dependências externas, custos de licenciamento e manutenção. Buscar maior autonomia tecnológica, padronização, segurança e aderência às necessidades operacionais e estratégicas da empresa.",
+   "kpis": "Redução de custos com plataformas\nPlataformas substituídas\nDisponibilidade das plataformas\n\tÍndice de satisfação dos usuários",
+   "sponsor": "Roberta Serafim",
+   "status": "Proposto",
+   "farol": "Não iniciado",
+   "obs": ""
+  }
+ ],
+ "fluxo": [
+  {
+   "code": "FLX-01",
+   "name": "Redução dos Custos de Manutenção (Equipamentos e Serviços) - Líquidos",
+   "objective": "Reduzir os custos de manutenção de equipamentos e serviços da operação de granéis líquidos, por meio da otimização dos planos de manutenção, revisão de contratos, racionalização de recursos e aumento da eficiência na gestão dos ativos, sem comprometer a segurança, a confiabilidade e a disponibilidade operacional.",
+   "kpis": "Redução do custo de manutenção (%)\nCusto por m³/ton movimentada",
+   "sponsor": "Cauim Lopes",
+   "role": "Executora",
+   "leader": "Flávio Augusto",
+   "start": "2027-01-01",
+   "end": "2027-06-01"
+  },
+  {
+   "code": "FLX-02",
+   "name": "Otimização da Estratégia de Manutenção - Líquidos",
+   "objective": "Reduzir a incidência de manutenções corretivas não planejadas, ampliando a participação das manutenções preventivas e aprimorando a confiabilidade, disponibilidade e vida útil dos ativos.",
+   "kpis": "Índice de manutenção corretiva (%)\nÍndice de manutenção preventiva (%)\nCumprimento do plano de manutenção (%)\nMTBF – Tempo Médio entre Falhas",
+   "sponsor": "Cauim Lopes",
+   "role": "Executora",
+   "leader": "Flávio Augusto",
+   "start": "2027-01-01",
+   "end": "2027-06-01"
+  },
+  {
+   "code": "FLX-03",
+   "name": "Digitalização e Integração da Jornada Aduaneira e Fiscal - Líquidos",
+   "objective": "Integrar e automatizar o fluxo documental, fiscal e aduaneiro, desde a nomeação até a efetiva liberação da mercadoria.",
+   "kpis": "Tempo médio da jornada aduaneira e fiscal\nÍndice de retrabalho documental (%)\nFTE's Liberados",
+   "sponsor": "Ricardo Barros",
+   "role": "Executora",
+   "leader": "Especialista",
+   "start": "2027-01-01",
+   "end": "2027-08-01"
+  },
+  {
+   "code": "FLX-04",
+   "name": "Eficiência e Automação dos Processos Rodoviários - Líquidos",
+   "objective": "Reduzir os tempos de ciclo e aumentar a produtividade dos processos de entrada, atendimento, carregamento, descarga e saída de caminhões.",
+   "kpis": "Produtividade rodoviária (veículos/hora)\nTempo médio de carregamento/descarregamento\n% do tempo improdutivo",
+   "sponsor": "Cauim Lopes",
+   "role": "Executora",
+   "leader": "Especialista",
+   "start": "2027-01-01",
+   "end": "2027-07-01"
+  },
+  {
+   "code": "FLX-05",
+   "name": "Governança e Controle de Estoques - Líquidos",
+   "objective": "Aprimorar a governança e os controles operacionais do almoxarifado, por meio da padronização de processos e rotinas, classificação e criticidade dos materiais, gestão de inventários e melhoria da acuracidade dos saldos, assegurando maior confiabilidade das informações e eficiência na gestão dos estoques.",
+   "kpis": "Acuracidade de estoque (%)\nÍndice de rupturas de estoque (%)\nGiro de estoque",
+   "sponsor": "Ricardo Barros",
+   "role": "Executora",
+   "leader": "Flávio Augusto",
+   "start": "2027-01-01",
+   "end": "2027-10-01"
+  },
+  {
+   "code": "FLX-06",
+   "name": "Redução de Custos de Matrizes Energéticas - Líquidos e Sólidos",
+   "objective": "Reduzir o consumo e os custos com energia elétrica, água, GLP e ar comprimido por meio da identificação de oportunidades de eficiência energética, otimização de sistemas e implementação de melhorias tecnológicas e operacionais, sem comprometer a segurança e a continuidade das operações.",
+   "kpis": "Custo energético por tonelada movimentada (R$/t)\nConsumo de energia elétrica por tonelada (kWh/t)\nConsumo de água por tonelada/m³ (m³/m³)\nConsumo de N² por tonelada/m³ (m³/m³)\nConsumo de GLP por tonelada/m³ (m³/m³)\nConsumo de Ar comprimido por tonelada/m³ (m³/m³)",
+   "sponsor": "Cauim Lopes",
+   "role": "Executora",
+   "leader": "Melannie Sena",
+   "start": "2027-01-01",
+   "end": "2027-06-30"
+  },
+  {
+   "code": "FLX-07",
+   "name": "Gestão de Materiais, Suprimentos e Contratos de Manutenção - Sólidos",
+   "objective": "Aprimorar a gestão de materiais, suprimentos e contratos de manutenção, por meio da otimização dos níveis de estoque, melhoria da disponibilidade de peças críticas, redução do lead time de aquisição, revisão das condições contratuais e simplificação dos processos de análise e aprovação, visando reduzir custos, aumentar a eficiência administrativa e assegurar o abastecimento das operações.",
+   "kpis": "Custo total de materiais e suprimentos de manutenção (R$)\nÍndice de disponibilidade de materiais críticos (%)\nLead time médio de aquisição (dias)\nEconomia em contratos e suprimentos (%)",
+   "sponsor": "Luís Neves",
+   "role": "Executora",
+   "leader": "Flávio Augusto",
+   "start": "2027-01-01",
+   "end": "2027-09-30"
+  },
+  {
+   "code": "FLX-08",
+   "name": "Otimização da Estratégia de Manutenção - Sólidos",
+   "objective": "Otimizar os custos e aumentar a confiabilidade dos ativos operacionais, por meio do aprimoramento do planejamento das manutenções programadas, revisão dos escopos e estratégias de manutenção e implementação de melhorias técnicas nos equipamentos.",
+   "kpis": "Custo de manutenção por tonelada movimentada (R$/t)\nÍndice de manutenção corretiva (%)\nCumprimento do plano de manutenção (%)\nMTBF – Tempo Médio entre Falhas\nDisponibilidade operacional dos ativos (%)",
+   "sponsor": "Luís Neves",
+   "role": "Executora",
+   "leader": "Flávio Augusto",
+   "start": "2027-06-01",
+   "end": "2027-12-31"
+  },
+  {
+   "code": "FLX-09",
+   "name": "Redução da Taxa de Reprovação de Tanques - Líquidos",
+   "objective": "Reduzir a taxa de reprovação de tanques nas inspeções e avaliações de integridade e condições operacionais, por meio da identificação e tratamento das principais causas de não conformidade, aprimoramento dos processos de inspeção, planejamento de manutenções e adequações preventivas, visando aumentar a disponibilidade dos tanques, reduzir custos e tempos de adequação e assegurar a conformidade técnica, operacional e de segurança dos ativos.",
+   "kpis": "Taxa de reprovação de tanques (%)\nÍndice de aprovação na primeira inspeção (%)\nTempo médio de adequação de tanques (dias)\nCusto médio de adequação por tanque (R$)",
+   "sponsor": "Cauim Lopes",
+   "role": "Executora",
+   "leader": "Isabella Gonzaga",
+   "start": "2027-01-01",
+   "end": "2027-06-01"
+  },
+  {
+   "code": "FLX-10",
+   "name": "Otimização dos Processos Operacionais e Manobras Portuárias - Sólidos",
+   "objective": "Aumentar a produtividade e a eficiência da operação portuária por meio da otimização do planejamento e execução das manobras, redução de tempos improdutivos, eliminação de paradas e microparadas e melhor aproveitamento dos equipamentos e recursos operacionais, visando reduzir custos, elevar a capacidade operacional e melhorar o desempenho dos processos.",
+   "kpis": "Produtividade operacional (t/h)\nTempo médio de manobras portuárias (horas)",
+   "sponsor": "Luís Neves",
+   "role": "Executora",
+   "leader": "Especialista",
+   "start": "2027-08-01",
+   "end": "2027-12-31"
+  },
+  {
+   "code": "FLX-11",
+   "name": "Otimização dos Custos e Gestão Econômica Operacional - Sólidos",
+   "objective": "Aprimorar a gestão econômica da operação, por meio do planejamento e controle dos custos operacionais, avaliação da viabilidade econômica dos recursos e equipamentos e estruturação de critérios para gestão orçamentária, visando otimizar o custo por tonelada movimentada e melhorar a alocação dos recursos financeiros.",
+   "kpis": "Custo operacional por tonelada movimentada (R$/t)\nEconomia operacional realizada (R$)",
+   "sponsor": "Luís Neves",
+   "role": "Executora",
+   "leader": "Especialista",
+   "start": "2027-02-01",
+   "end": "2027-09-30"
+  },
+  {
+   "code": "FLX-12",
+   "name": "Otimização e Mecanização dos Processos de Limpeza do Armazén - Sólidos",
+   "objective": "Otimizar os processos de limpeza dos armazéns por meio da avaliação e implementação de soluções de mecanização, revisão dos métodos operacionais e racionalização dos recursos empregados, visando reduzir custos e tempos de execução, aumentar a produtividade e melhorar a eficiência nas mudanças de produto.",
+   "kpis": "Tempo médio de limpeza por armazém (horas)\nCusto de limpeza por tonelada movimentada (R$/t)\nHoras de mão de obra por limpeza (HH)",
+   "sponsor": "Luís Neves",
+   "role": "Executora",
+   "leader": "Isabella Gonzaga",
+   "start": "2027-01-01",
+   "end": "2027-07-01"
+  },
+  {
+   "code": "FLX-13",
+   "name": "Otimização de Sobra Técnica e Redução do consumo/custo com SNAP",
+   "objective": "Otimizar a aplicação e o consumo de SNAP nas operações de granéis sólidos, aprimorando os critérios de dosagem e controle da aplicação para reduzir desperdícios e custos operacionais, maximizar a geração de sobras técnicas e manter a eficiência na supressão da dispersão de particulados e no ganho de massa do produto.",
+   "kpis": "Índice de aproveitamento da sobra técnica\nConsumo específico de SNAP\nRedução do custo com SNAP",
+   "sponsor": "Luís Neves",
+   "role": "Executora",
+   "leader": "Melannie Sena",
+   "start": "2027-01-01",
+   "end": "2027-12-01"
+  }
+ ],
+ "lastro": [
+  {
+   "code": "LAS-01",
+   "name": "Governança de Engenharia",
+   "leader": "Melannie Sena",
+   "objective": "Estruturar e fortalecer a governança da Engenharia, aprimorando o planejamento, controle e gestão dos recursos, contratos, materiais, locações e mão de obra terceirizada. Padronizar metodologias, processos, papéis e responsabilidades, além de estabelecer um framework de gestão para projetos de capital e projetos correntes, promovendo maior previsibilidade, produtividade, controle de custos, cumprimento de prazos e eficiência na execução dos projetos.",
+   "kpis": "Aderência ao cronograma (%)\nAderência aos processos e padrões de engenharia (%)\nÍndice de projetos com planejamento estruturado (%)\nÍndice de cumprimento dos gates de projetos (%)\nDesvio orçamentário dos projetos (%)",
+   "sponsor": "João Bergomas",
+   "start": "2027-01-01",
+   "end": "2027-12-31",
+   "status": "",
+   "farol": ""
+  }
+ ],
+ "backlog": [
+  {
+   "name": "Automação dos Processos de Compras",
+   "objective": "Automatizar e padronizar os processos de compras, reduzindo o tempo de processamento das cotações, melhorando a qualidade das solicitações e garantindo maior controle sobre a documentação e a regularidade dos fornecedores.",
+   "kpis": "Lead time de cotação\nÍndice de solicitações conformes\nÍndice de fornecedores com documentação válida\nFTE's Liberados",
+   "sponsor": "Ricardo Barros"
+  },
+  {
+   "name": "Aumento da Eficiência de Execução de Manutenção – Líquidos",
+   "objective": "Aumentar a produtividade e a eficiência das equipes de manutenção, reduzindo perdas de tempo decorrentes de bloqueios operacionais, deslocamentos desnecessários para inspeções e intervenções manuais nos sistemas de bombeamento de exportação.",
+   "kpis": "HH perdido com bloqueios operacionais\nTempo de deslocamento para inspeções\nTempo de intervenção manual nas bombas",
+   "sponsor": "Cauim Lopes"
+  },
+  {
+   "name": "Redução de Custos com Materiais Auxiliares – Líquidos",
+   "objective": "Reduzir os custos operacionais associados ao consumo e à reposição de materiais auxiliares, atuando na diminuição de perdas por reprovação de mangotes, otimização do consumo de PIGs e racionalização da utilização de materiais diversos.",
+   "kpis": "Custo de materiais auxiliares\nÍndice de reprovação de mangotes\nConsumo de PIG's",
+   "sponsor": "Cauim Lopes"
+  },
+  {
+   "name": "Redução da Geração e Destinação de Resíduos",
+   "objective": "Reduzir a geração de resíduos e otimizar os processos de segregação, armazenamento e destinação, ampliando a rastreabilidade das informações e o controle dos resíduos desde sua geração até a destinação final.",
+   "kpis": "Geração específica de resíduos\nCusto de destinação de resíduos\nÍndice de destinação adequada",
+   "sponsor": "Cauim Lopes"
+  },
+  {
+   "name": "Redução e Gestão dos Alarmes de Automação",
+   "objective": "Aumentar a confiabilidade e a efetividade do sistema de alarmes de automação, reduzindo alarmes falsos, recorrentes ou desnecessários e garantindo que os avisos sonoros e visuais representem condições operacionais que demandem efetiva atenção dos operadores.",
+   "kpis": "Volume de alarmes por período\nÍndice de alarmes falsos\nÍndice de alarmes recorrentes ou sem ação requerida",
+   "sponsor": "Cauim Lopes"
+  },
+  {
+   "name": "Automação do Processo de Conferência Documental (RPA)",
+   "objective": "Automatizar a conferência e a validação documental por meio de RPA, reduzindo atividades manuais, tempo de processamento e erros operacionais, além de aumentar a padronização e a rastreabilidade dos processos documentais entre as áreas da empresa.",
+   "kpis": "Índice de automação documental\nRedução do tempo de processamento\nTaxa de acuracidade da conferência",
+   "sponsor": "Roberta Serafim"
+  },
+  {
+   "name": "Otimização da Gestão e Armazenamento de Arquivos",
+   "objective": "Estruturar e otimizar a gestão documental corporativa, centralizando e padronizando o armazenamento de arquivos, facilitando sua localização e recuperação, garantindo controle de acesso, rastreabilidade, maior segurança das informações e reduzindo o espaço em servidor consumido.",
+   "kpis": "Taxa de ocupação de servidor por setor\nÍndice de conformidade documental\nRedução da taxa de ocupação",
+   "sponsor": "João Bergomas"
+  },
+  {
+   "name": "Automação do Atendimento de Chamados N1",
+   "objective": "Automatizar o atendimento e a resolução de chamados de primeiro nível (N1), utilizando fluxos inteligentes e recursos de autoatendimento para reduzir o volume de intervenções manuais, acelerar as respostas e aumentar a produtividade da equipe de suporte.",
+   "kpis": "Índice de resolução automatizada\nTempo médio de resolução N1\nÍndice de resolução no primeiro atendimento",
+   "sponsor": "João Bergomas"
+  },
+  {
+   "name": "Otimização do Processo de Comunicação com a Autoridade Portuária",
+   "objective": "Otimizar e padronizar os processos de comunicação e troca de informações com a Autoridade Portuária, reduzindo atividades manuais, tempo de processamento e retrabalho, além de ampliar a rastreabilidade e a confiabilidade das informações transmitidas.",
+   "kpis": "Tempo médio de processamento das comunicações\nÍndice de comunicações dentro do prazo\nÍndice de retrabalho nas comunicações",
+   "sponsor": "Cauim Lopes"
+  },
+  {
+   "name": "Strategic Sourcing",
+   "objective": "Estruturar e implementar uma estratégia de gestão de categorias de compras, promovendo a consolidação de demandas, padronização de materiais, otimização dos estoques e desenvolvimento de fornecedores, com foco na redução de custos, compras emergenciais e melhoria da eficiência do abastecimento.",
+   "kpis": "Índice de compras emergenciais\nSaving de compras\nFTE's Liberadas",
+   "sponsor": "Ricardo Barros"
+  },
+  {
+   "name": "Agente Jurídico",
+   "objective": "Desenvolver uma solução inteligente de suporte às atividades jurídicas, automatizando tarefas recorrentes, padronizando documentos e orientações, simplificando fluxos de aprovação e reduzindo o tempo de elaboração, análise e tramitação de contratos e demandas jurídicas.",
+   "kpis": "Lead time de contratos\nÍndice de utilização de modelos padronizados\nÍndice de resolução automatizada de demandas",
+   "sponsor": "Karina Carregosa"
+  },
+  {
+   "name": "Otimização de Viagens Corporativas",
+   "objective": "Revisar e otimizar a gestão de viagens corporativas, aprimorando políticas, fluxos de aprovação e contratação de fornecedores, com foco na redução dos custos, maior previsibilidade das despesas e padronização dos processos de solicitação e contratação.",
+   "kpis": "Custo médio por viagem\nSaving em viagens corporativas\nÍndice de conformidade com a política de viagens",
+   "sponsor": "Roberta Serafim"
+  }
+ ],
+ "horas": {
+  "VET-01": 600,
+  "VET-02": 210,
+  "VET-03": 600,
+  "VET-04": 230,
+  "VET-05": 200,
+  "VET-06": 200,
+  "FLX-01": 189,
+  "FLX-02": 189,
+  "FLX-03": 180,
+  "FLX-04": 300,
+  "FLX-05": 262,
+  "FLX-06": 262,
+  "FLX-07": 262,
+  "FLX-08": 189,
+  "FLX-09": 207,
+  "FLX-10": 180,
+  "FLX-11": 250,
+  "FLX-12": 207,
+  "FLX-13": 189,
+  "LAS-01": 315
+ },
+ "gates": {
+  "FLX-01": {
+   "porte": "M",
+   "belt": "Yellow Belt"
+  },
+  "FLX-02": {
+   "porte": "M",
+   "belt": "Yellow Belt"
+  },
+  "FLX-03": {
+   "porte": "M",
+   "belt": "Yellow Belt"
+  },
+  "FLX-04": {
+   "porte": "GG",
+   "belt": "Black Belt"
+  },
+  "FLX-05": {
+   "porte": "G",
+   "belt": "Green Belt"
+  },
+  "FLX-06": {
+   "porte": "G",
+   "belt": "Green Belt"
+  },
+  "FLX-07": {
+   "porte": "G",
+   "belt": "Green Belt"
+  },
+  "FLX-08": {
+   "porte": "M",
+   "belt": "Yellow Belt"
+  },
+  "FLX-09": {
+   "porte": "M",
+   "belt": "Yellow Belt"
+  },
+  "FLX-10": {
+   "porte": "M",
+   "belt": "Yellow Belt"
+  },
+  "FLX-11": {
+   "porte": "G",
+   "belt": "Green Belt"
+  },
+  "FLX-12": {
+   "porte": "M",
+   "belt": "Yellow Belt"
+  },
+  "FLX-13": {
+   "porte": "M",
+   "belt": "Yellow Belt"
+  }
+ }
+}

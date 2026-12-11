@@ -1,0 +1,186 @@
+// Modelo de dados da plataforma VMO.
+// Datas são strings ISO "AAAA-MM-DD" para serializar sem perda em JSON e, depois, em SQL Server.
+
+export type ID = string;
+export type ISODate = string;
+
+export type Perfil = 'gestor' | 'lider' | 'sponsor';
+
+/** Tabelas genéricas editáveis no módulo Cadastros. */
+export type LookupKind =
+  | 'unidade'
+  | 'frente'
+  | 'objetivo'
+  | 'origem'
+  | 'status'
+  | 'artefato'
+  | 'cargo';
+
+export type StatusCategoria = 'backlog' | 'ativo' | 'finalizado' | 'cancelado';
+
+export interface Lookup {
+  id: ID;
+  kind: LookupKind;
+  codigo?: string;
+  nome: string;
+  ordem: number;
+  ativo: boolean;
+  /** Só para kind = 'status'. */
+  categoria?: StatusCategoria;
+}
+
+export interface Programa {
+  id: ID;
+  nome: string;
+  prefixo: string; // VET, FLX, LAS
+  cor: string;
+  descricao: string;
+  logo?: 'vetor' | 'fluxo' | 'lastro';
+  ordem: number;
+  ativo: boolean;
+}
+
+export interface Porte {
+  id: ID;
+  programaId: ID;
+  codigo: string; // P, M, G, GG
+  horasLider: number;
+  beltReferencia?: string;
+  prazoRefMeses?: number;
+  carenciaMeses?: number;
+  /** Divisão da duração entre as etapas de execução (Fluxo: D, M, A, I, C). Chave = etapaId. */
+  divisaoPrazo?: Record<ID, number>;
+}
+
+export interface Etapa {
+  id: ID;
+  programaId: ID;
+  codigo: string; // G0, D, M...
+  nome: string;
+  ordem: number;
+  decisor: string;
+  /** Percentual das horas do líder previsto para a etapa (0 a 1). */
+  pctHoras: number;
+  artefatos: string[];
+}
+
+export interface Pessoa {
+  id: ID;
+  nome: string;
+  cargoId?: ID;
+  email?: string;
+  perfil: Perfil;
+  /** Integra a equipe do VMO (entra na capacidade). */
+  equipeVmo: boolean;
+  /** Vaga ainda sem nome (ex.: Especialista em contratação). */
+  placeholder: boolean;
+  /** Pessoa que assumiu a vaga; o histórico continua ligado ao placeholder. */
+  substitutoId?: ID;
+  /** R$/h. Visível só ao perfil Gestor. */
+  valorHora?: number;
+  ativo: boolean;
+}
+
+export type Aprovacao = 'pendente' | 'aprovado' | 'devolvido';
+export type Trilha = 'cascata' | 'agil';
+export type PapelExcelencia = 'executora' | 'mentora';
+
+export interface Projeto {
+  id: ID;
+  codigo: string;
+  /** Vazio só em ideias do backlog ainda sem programa definido. */
+  programaId?: ID;
+  /** Preenchido quando é subprojeto. */
+  paiId?: ID;
+  nome: string;
+  objetivo: string;
+  kpisTexto: string;
+  liderId?: ID;
+  sponsorId?: ID;
+  equipeIds: ID[];
+  statusId: ID;
+  aprovacao: Aprovacao;
+  comentarioAprovacao?: string;
+  porteId?: ID;
+  trilha?: Trilha;
+  papelExcelencia?: PapelExcelencia;
+  frenteId?: ID;
+  origemId?: ID;
+  objetivoIds: ID[];
+  unidadeId?: ID;
+  etapaAtualId?: ID;
+  inicioPlanejado?: ISODate;
+  fimPlanejado?: ISODate;
+  inicioReal?: ISODate;
+  fimReal?: ISODate;
+  observacoes?: string;
+  criadoPor: ID;
+  criadoEm: string;
+  atualizadoEm: string;
+}
+
+export type SituacaoEtapa = 'nao_iniciada' | 'em_andamento' | 'aguardando_aprovacao' | 'aprovada' | 'devolvida';
+
+export interface EtapaProjeto {
+  id: ID;
+  projetoId: ID;
+  etapaId: ID;
+  inicioPlanejado?: ISODate;
+  fimPlanejado?: ISODate;
+  fimReal?: ISODate;
+  situacao: SituacaoEtapa;
+  comentario?: string;
+}
+
+export type SituacaoTarefa = 'a_fazer' | 'em_andamento' | 'concluida' | 'cancelada';
+
+export interface Tarefa {
+  id: ID;
+  projetoId: ID;
+  paiId?: ID;
+  nome: string;
+  inicio: ISODate;
+  fim: ISODate;
+  progresso: number; // 0 a 100
+  responsavelId?: ID;
+  situacao: SituacaoTarefa;
+  marco: boolean;
+  etapaId?: ID;
+  ordem: number;
+}
+
+export interface Parametro {
+  chave: string;
+  valor: number | string;
+}
+
+export interface Auditoria {
+  id: ID;
+  em: string;
+  pessoaId: ID;
+  tabela: string;
+  registroId: ID;
+  acao: 'criar' | 'alterar' | 'excluir' | 'aprovar' | 'devolver' | 'importar';
+  detalhe?: string;
+}
+
+export const TABELAS = [
+  'lookups',
+  'programas',
+  'portes',
+  'etapas',
+  'pessoas',
+  'projetos',
+  'etapasProjeto',
+  'tarefas',
+  'parametros',
+  'auditoria',
+] as const;
+export type Tabela = (typeof TABELAS)[number];
+
+export interface Backup {
+  formato: 'vmo-plataforma';
+  versao: number;
+  exportadoEm: string;
+  dados: Record<Tabela, unknown[]>;
+}
