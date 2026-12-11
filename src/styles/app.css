@@ -481,3 +481,9 @@ input[type='checkbox'] { accent-color: var(--verde); width: 16px; height: 16px; 
 .lista-marcar label:hover { background: var(--superficie-2); }
 .lista-marcar input { width: auto; }
 .lista-marcar .codigo { min-width: 64px; color: var(--grey); font-variant-numeric: tabular-nums; }
+/* Preparação para impressão: largura da folha A4 paisagem (≈ 1030 px úteis). */
+.imprimindo .relatorio { width: 1000px; max-width: 1000px; }
+.relatorio-grafico .card-corpo { overflow: hidden; }
+@media print { .imprimindo .relatorio { width: auto; max-width: none; } }
+.gantt-wrap { display: grid; gap: 10px; }
+.gantt-escala { justify-self: end; }

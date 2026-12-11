@@ -14,6 +14,23 @@ import { anoCarteira } from '../dashboard/Carteira';
 import { relatorioBeneficios, relatorioCarteira, relatorioPerformance, relatorioProjeto, type Relatorio, type Tabela, type TipoRelatorio } from './montar';
 import { Grafico } from '../../ui/Grafico';
 
+/**
+ * Impressão/PDF: os gráficos (SVG) têm a largura da tela. Antes de imprimir, a página assume a largura da folha
+ * A4 paisagem, os gráficos se redimensionam e só então o navegador imprime (evita gráfico sobreposto).
+ */
+function imprimir() {
+  const raiz = document.documentElement;
+  raiz.classList.add('imprimindo');
+  window.dispatchEvent(new Event('resize'));
+  const fim = () => {
+    raiz.classList.remove('imprimindo');
+    window.dispatchEvent(new Event('resize'));
+    window.removeEventListener('afterprint', fim);
+  };
+  window.addEventListener('afterprint', fim);
+  setTimeout(() => window.print(), 450);
+}
+
 const CHAVE_COLUNAS = 'vmo.relatorios.colunas';
 
 const TIPOS: [TipoRelatorio, string][] = [
@@ -43,6 +60,19 @@ export function Relatorios() {
   const [programaId, setProgramaId] = useState('');
   const [projetoId, setProjetoId] = useState('');
   const [anoEscolhido, setAno] = useState('');
+
+  // Ctrl+P: aplica a largura da folha antes dos gráficos se redimensionarem (captura roda primeiro).
+  useEffect(() => {
+    const raiz = document.documentElement;
+    const antes = () => raiz.classList.add('imprimindo');
+    const depois = () => { raiz.classList.remove('imprimindo'); window.dispatchEvent(new Event('resize')); };
+    window.addEventListener('beforeprint', antes, { capture: true });
+    window.addEventListener('afterprint', depois);
+    return () => {
+      window.removeEventListener('beforeprint', antes, { capture: true });
+      window.removeEventListener('afterprint', depois);
+    };
+  }, []);
   const [escolhas, setEscolhas] = useState<Record<string, string[]>>(() => {
     try {
       return JSON.parse(localStorage.getItem(CHAVE_COLUNAS) ?? '{}');
@@ -101,11 +131,14 @@ export function Relatorios() {
     if (!rel) return;
     const resumo: AbaExcel = {
       nome: 'Resumo',
-      colunas: [{ titulo: rel.titulo, largura: 34 }, { titulo: rel.subtitulo, largura: 40 }],
-      linhas: [...rel.destaques, ['Gerado em', `${formatarData(hoje())} por ${usuario.nome}`]],
+      colunas: [{ titulo: 'Indicador', largura: 34 }, { titulo: 'Valor', largura: 40 }],
+      linhas: rel.destaques,
     };
     try {
-      await baixarExcel(`${rel.titulo.replace(/[^\p{L}\p{N} -]/gu, '').trim()} ${hoje()}`, [resumo, ...rel.tabelas.map(recortar)]);
+      await baixarExcel(`${rel.titulo.replace(/[^\p{L}\p{N} -]/gu, '').trim()} ${hoje()}`, [resumo, ...rel.tabelas.map(recortar)], {
+        titulo: rel.titulo,
+        subtitulo: `${rel.subtitulo}  ·  gerado em ${formatarData(hoje())} por ${usuario.nome}`,
+      });
     } catch (e) {
       avisar(`Não foi possível gerar o Excel: ${(e as Error).message}`);
     }
@@ -124,7 +157,7 @@ export function Relatorios() {
           <button className="btn" onClick={exportar} disabled={!rel}>
             <FileSpreadsheet size={16} /> Exportar Excel
           </button>
-          <button className="btn prim" onClick={() => window.print()} disabled={!rel}>
+          <button className="btn prim" onClick={imprimir} disabled={!rel}>
             <Printer size={16} /> Imprimir / PDF
           </button>
         </div>

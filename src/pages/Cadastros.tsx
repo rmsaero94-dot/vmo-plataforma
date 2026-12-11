@@ -19,6 +19,8 @@ const ABAS: [Aba, string][] = [
   ['frente', 'Frentes'],
   ['origem', 'Origens'],
   ['unidade', 'Unidades'],
+  ['setor', 'Setores'],
+  ['diretoria', 'Diretorias'],
   ['cargo', 'Cargos'],
   ['tipoKpi', 'Tipos de KPI'],
   ['tipoDocumento', 'Tipos de documento'],
@@ -242,9 +244,10 @@ function Portes({ base, gravar }: { base: Base; gravar: Gravar }) {
 
 function Pessoas({ base, gravar }: { base: Base; gravar: Gravar }) {
   const cargos = base.lista('cargo');
+  const diretorias = base.lista('diretoria').filter((d) => d.ativo);
   const novo = () => gravar<Pessoa>('pessoas', { id: novoId(), nome: 'Nova pessoa', perfil: 'lider', equipeVmo: false, placeholder: false, ativo: true });
   return (
-    <Tabela cabecalho={['Nome', 'Cargo', 'Perfil', 'E-mail', 'Equipe VMO', 'Vaga em aberto', 'Assumida por', 'R$/h', 'Ativo']} onNovo={novo} rotuloNovo="Pessoa">
+    <Tabela cabecalho={['Nome', 'Cargo', 'Perfil', 'Diretoria', 'E-mail', 'Equipe VMO', 'Vaga em aberto', 'Assumida por', 'R$/h', 'Ativo']} onNovo={novo} rotuloNovo="Pessoa">
       {base.pessoas.map((p) => (
         <tr key={p.id}>
           <td>
@@ -265,6 +268,16 @@ function Pessoas({ base, gravar }: { base: Base; gravar: Gravar }) {
               <option value="gestor">Gestor</option>
               <option value="lider">Líder</option>
               <option value="sponsor">Sponsor</option>
+            </select>
+          </td>
+          <td style={{ width: 150 }}>
+            <select value={p.diretoriaId ?? ''} aria-label={`Diretoria de ${p.nome}`} onChange={(e) => gravar('pessoas', { ...p, diretoriaId: e.target.value || undefined })}>
+              <option value="">—</option>
+              {diretorias.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.nome}
+                </option>
+              ))}
             </select>
           </td>
           <td>

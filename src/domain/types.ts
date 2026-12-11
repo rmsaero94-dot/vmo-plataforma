@@ -9,6 +9,8 @@ export type Perfil = 'gestor' | 'lider' | 'sponsor';
 /** Tabelas genéricas editáveis no módulo Cadastros. */
 export type LookupKind =
   | 'unidade'
+  | 'setor'
+  | 'diretoria'
   | 'frente'
   | 'objetivo'
   | 'origem'
@@ -80,6 +82,8 @@ export interface Pessoa {
   cargoId?: ID;
   email?: string;
   perfil: Perfil;
+  /** Diretoria da pessoa (sponsor). Os projetos entram no gráfico por diretoria pelo sponsor. */
+  diretoriaId?: ID;
   /** Integra a equipe do VMO (entra na capacidade). */
   equipeVmo: boolean;
   /** Vaga ainda sem nome (ex.: Especialista em contratação). */
@@ -131,6 +135,7 @@ export interface Projeto {
   origemId?: ID;
   objetivoIds: ID[];
   unidadeId?: ID;
+  setorId?: ID;
   etapaAtualId?: ID;
   inicioPlanejado?: ISODate;
   fimPlanejado?: ISODate;

@@ -4,7 +4,8 @@ import { MINIMOS, RECOMENDADOS } from './artefatos';
 import carteira from './carteira-2027.json';
 import { db } from './db';
 import { novoId } from './store';
-import { entregaveisMinimos, kpisDoTexto, lookupsNovos } from './geradores';
+import { classificar, entregaveisMinimos, kpisDoTexto, lookupsNovos } from './geradores';
+import { SETORES, UNIDADE_LIQUIDOS } from '../domain/classificacao';
 import { PARAMETROS_V2 } from './migracoes';
 import { atividadesIniciais, CATEGORIAS_CUSTO, FATORES, PARAMETROS_V3 } from './capacidade-inicial';
 import { gerarDatasEtapas, porteMaisProximo } from '../domain/rules';
@@ -97,7 +98,8 @@ export const LOOKUPS: Lookup[] = [
     ['OE8', 'Melhorar a experiência e o relacionamento com os clientes'],
     ['OE9', 'Estruturar as capacidades para o crescimento'],
   ]),
-  ...lista('unidade', ['Corporativo', 'Ageo', 'Ageo Leste', 'Ageo Norte', 'Ageo Novo Remanso', 'S3']),
+  ...lista('unidade', ['Corporativo', 'Ageo', 'Ageo Leste', 'Ageo Norte', 'Ageo Novo Remanso', 'S3', UNIDADE_LIQUIDOS]),
+  ...lista('setor', SETORES),
   ...lista('cargo', ['Coordenador', 'Especialista BB', 'Analista SR', 'Analista PL', 'Analista JR', 'Assistente', 'Diretor']),
   ...lookupsNovos('tipoKpi'),
   ...lookupsNovos('tipoDocumento'),
@@ -185,6 +187,7 @@ export async function carregarBaseInicial() {
       papelExcelencia: l.role === 'Mentora' ? 'mentora' : programaId === 'prog-fluxo' ? 'executora' : undefined,
       objetivoIds: [], etapaAtualId: etapaInicial?.id,
       inicioPlanejado: l.start, fimPlanejado: l.end, horasPrevistas: horas[l.code],
+      ...classificar(l.name, LOOKUPS),
       criadoPor: gestorId, criadoEm: CARGA, atualizadoEm: CARGA,
     };
   };
@@ -196,6 +199,7 @@ export async function carregarBaseInicial() {
     projetos.push({
       id: `prj-BKL-${String(i + 1).padStart(2, '0')}`, codigo: `BKL-${String(i + 1).padStart(2, '0')}`, nome: b.name, objetivo: b.objective, kpisTexto: b.kpis,
       sponsorId: pessoaPorNome(b.sponsor), equipe: [], statusId: backlogId, aprovacao: 'aprovado', objetivoIds: [],
+      ...classificar(b.name, LOOKUPS),
       criadoPor: gestorId, criadoEm: CARGA, atualizadoEm: CARGA,
     }),
   );

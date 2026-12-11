@@ -167,6 +167,17 @@ export function FormProjeto({ base, valor: v, onChange, somenteLeitura, podeStat
           ))}
         </select>
       </label>
+      <label className="campo w3">
+        <span>Setor</span>
+        <select value={v.setorId ?? ''} disabled={dis} onChange={(e) => set('setorId', e.target.value || undefined)}>
+          <option value="">—</option>
+          {ativos('setor').map((l) => (
+            <option key={l.id} value={l.id}>
+              {l.nome}
+            </option>
+          ))}
+        </select>
+      </label>
 
       <div className="campo w12">
         <span>Objetivos estratégicos</span>

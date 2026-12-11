@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Gantt, Willow, WillowDark, type IColumnConfig, type ITask } from '@svar-ui/react-gantt';
 import { useTema } from '../session/tema';
 import '@svar-ui/react-gantt/all.css';
@@ -17,6 +17,22 @@ export interface LinhaGantt {
   classe?: string;
   detalhe?: string;
 }
+
+type Escala = 'semana' | 'mes' | 'ano';
+const ESCALAS: [Escala, string][] = [
+  ['semana', 'Semanal'],
+  ['mes', 'Mensal'],
+  ['ano', 'Anual'],
+];
+const mesAno = (d: Date) => `${MESES[d.getMonth()]} ${String(d.getFullYear()).slice(2)}`;
+const dia = (d: Date) => `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
+/** Cada visão: unidade da célula, largura e as duas linhas do cabeçalho de tempo. */
+const CONFIG: Record<Escala, { unidade: 'day' | 'week' | 'month'; largura: number; escalas: { unit: string; step: number; format: (d: Date) => string }[] }> = {
+  semana: { unidade: 'day', largura: 26, escalas: [{ unit: 'week', step: 1, format: (d) => `Semana de ${dia(d)}` }, { unit: 'day', step: 1, format: (d) => String(d.getDate()) }] },
+  mes: { unidade: 'week', largura: 34, escalas: [{ unit: 'month', step: 1, format: mesAno }, { unit: 'week', step: 1, format: (d) => String(d.getDate()) }] },
+  ano: { unidade: 'month', largura: 44, escalas: [{ unit: 'year', step: 1, format: (d) => String(d.getFullYear()) }, { unit: 'month', step: 1, format: (d) => MESES[d.getMonth()] }] },
+};
+const CHAVE_ESCALA = 'vmo.gantt.escala';
 
 interface Props {
   linhas: LinhaGantt[];
@@ -56,12 +72,7 @@ export function GanttView({ linhas, colunas, altura = 560, larguraGrade = 440, o
       { id: 'milestone', label: 'Marco' },
       ...classes.map((c) => ({ id: c, label: c })),
     ];
-    return {
-      tasks,
-      taskTypes,
-      inicio: new Date(ini.getFullYear(), ini.getMonth() - 1, 1),
-      fim: new Date(f.getFullYear(), f.getMonth() + 2, 1),
-    };
+    return { tasks, taskTypes, inicio: ini, fim: f };
   }, [linhas]);
 
   const cols: IColumnConfig[] = colunas ?? [
@@ -71,10 +82,29 @@ export function GanttView({ linhas, colunas, altura = 560, larguraGrade = 440, o
   ];
 
   const { tema } = useTema();
+  const [escala, setEscalaEstado] = useState<Escala>(() => (localStorage.getItem(CHAVE_ESCALA) as Escala) || 'mes');
+  const setEscala = (e: Escala) => (localStorage.setItem(CHAVE_ESCALA, e), setEscalaEstado(e));
+  const cfg = CONFIG[escala];
+  // Régua por visão: anual = janeiro a dezembro dos anos com dados; mensal = do mês do início ao mês seguinte ao fim;
+  // semanal = uma semana de folga em cada ponta.
+  const [ini, fimEscala] =
+    escala === 'ano'
+      ? [new Date(inicio.getFullYear(), 0, 1), new Date(fim.getFullYear() + 1, 0, 1)]
+      : escala === 'mes'
+        ? [new Date(inicio.getFullYear(), inicio.getMonth(), 1), new Date(fim.getFullYear(), fim.getMonth() + 2, 1)]
+        : [new Date(inicio.getFullYear(), inicio.getMonth(), inicio.getDate() - 7), new Date(fim.getFullYear(), fim.getMonth(), fim.getDate() + 8)];
   const Tema = tema === 'escuro' ? WillowDark : Willow;
   if (!tasks.length) return <div className="vazio card">Nada com datas para exibir.</div>;
 
   return (
+    <div className="gantt-wrap">
+    <div className="segmentado gantt-escala" role="radiogroup" aria-label="Escala do Gantt">
+      {ESCALAS.map(([e, r]) => (
+        <button key={e} role="radio" aria-checked={escala === e} className={escala === e ? 'ativa' : ''} onClick={() => setEscala(e)}>
+          {r}
+        </button>
+      ))}
+    </div>
     <div className="gantt-box" style={{ height: altura }}>
       <Tema fonts={false}>
         <Gantt
@@ -83,23 +113,23 @@ export function GanttView({ linhas, colunas, altura = 560, larguraGrade = 440, o
           taskTypes={taskTypes}
           links={[]}
           columns={cols}
-          start={inicio}
-          end={fim}
+          key={escala}
+          autoScale={false}
+          start={ini}
+          end={fimEscala}
           gridWidth={larguraGrade}
-          cellWidth={34}
+          cellWidth={cfg.largura}
           cellHeight={34}
           scaleHeight={30}
-          lengthUnit="week"
-          scales={[
-            { unit: 'month', step: 1, format: (d: Date) => `${MESES[d.getMonth()]} ${String(d.getFullYear()).slice(2)}` },
-            { unit: 'week', step: 1, format: (d: Date) => String(d.getDate()) },
-          ]}
+          lengthUnit={cfg.unidade}
+          scales={cfg.escalas}
           markers={[{ start: deISO(hoje()), text: 'Hoje', css: 'hoje' }]}
           init={(api) => {
             api.on('select-task', (ev: { id: string | number }) => onAbrir?.(String(ev.id)));
           }}
         />
       </Tema>
+    </div>
     </div>
   );
 }

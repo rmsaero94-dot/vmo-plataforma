@@ -49,7 +49,7 @@ export function ExcelCronograma({ base, projeto, tarefas, podeEditar }: { base: 
             ['Importar', 'Na aba Cronograma, "Importar Excel": acrescentar às tarefas atuais ou substituir todas.'],
           ],
         },
-      ]);
+      ], { titulo: `Cronograma ${projeto.codigo} · ${projeto.nome}`, subtitulo: 'preencha abaixo dos títulos verdes, sem alterá-los' });
     } catch (e) {
       avisar(`Não foi possível gerar o Excel: ${(e as Error).message}`);
     }

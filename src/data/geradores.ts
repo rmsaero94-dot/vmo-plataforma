@@ -1,3 +1,4 @@
+import { setorSugerido, unidadeSugerida } from '../domain/classificacao';
 import { gerarId } from '../domain/id';
 // Geram registros derivados (sem gravar). Usados na carga inicial, na migração e na criação de projetos.
 import type { Entregavel, Etapa, Kpi, Lookup, Projeto } from '../domain/types';
@@ -15,6 +16,12 @@ export const TIPOS_KPI: Omit<Lookup, 'id' | 'ordem'>[] = [
 ];
 
 export const TIPOS_DOCUMENTO = ['Charter', 'Relatório', 'Planilha', 'Apresentação', 'Mapa de processo', 'Procedimento (POP)', 'Plano', 'Ata', 'Termo', 'Outro'];
+
+/** Unidade e setor sugeridos pelo nome do projeto, já como ids das listas de Cadastros. */
+export function classificar(nome: string, lookups: Lookup[]): { unidadeId?: string; setorId?: string } {
+  const id = (kind: Lookup['kind'], n: string) => lookups.find((l) => l.kind === kind && l.nome === n)?.id;
+  return { unidadeId: id('unidade', unidadeSugerida(nome)), setorId: id('setor', setorSugerido(nome)) };
+}
 
 export function lookupsNovos(kind: 'tipoKpi' | 'tipoDocumento'): Lookup[] {
   if (kind === 'tipoKpi') return TIPOS_KPI.map((t, i) => ({ ...t, id: `tipoKpi-${i + 1}`, ordem: i + 1 }));

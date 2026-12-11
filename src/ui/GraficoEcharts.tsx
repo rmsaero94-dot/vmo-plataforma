@@ -1,12 +1,12 @@
 import { useEffect, useRef } from 'react';
 import * as echarts from 'echarts/core';
-import { BarChart, GaugeChart, LineChart, PieChart } from 'echarts/charts';
+import { BarChart, GaugeChart, LineChart, PieChart, SankeyChart, SunburstChart, TreemapChart } from 'echarts/charts';
 import { GridComponent, LegendComponent, MarkLineComponent, TooltipComponent } from 'echarts/components';
 import { SVGRenderer } from 'echarts/renderers';
 import type { EChartsOption } from 'echarts';
 import { useTema } from '../session/tema';
 
-echarts.use([BarChart, GaugeChart, LineChart, PieChart, GridComponent, LegendComponent, MarkLineComponent, TooltipComponent, SVGRenderer]);
+echarts.use([BarChart, GaugeChart, LineChart, PieChart, SankeyChart, SunburstChart, TreemapChart, GridComponent, LegendComponent, MarkLineComponent, TooltipComponent, SVGRenderer]);
 
 export default function GraficoEcharts({ opcao, altura }: { opcao: EChartsOption; altura: number }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -22,7 +22,11 @@ export default function GraficoEcharts({ opcao, altura }: { opcao: EChartsOption
     ultima.current = '';
     const obs = new ResizeObserver(() => g.resize());
     obs.observe(ref.current);
+    // Ctrl+P sem o botão Imprimir: redimensiona na hora, já com a largura da folha.
+    const antesImprimir = () => g.resize();
+    window.addEventListener('beforeprint', antesImprimir);
     return () => {
+      window.removeEventListener('beforeprint', antesImprimir);
       obs.disconnect();
       g.dispose();
       grafico.current = null;

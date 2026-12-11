@@ -12,6 +12,7 @@ import { Farol, LOGOS, TagPrograma } from '../../ui/componentes';
 import { CORES, eixos, Grafico } from '../../ui/Grafico';
 import { KpiCard, moedaCurta, pct } from '../../ui/KpiCard';
 import { rotuloMes } from '../projeto/AbaBeneficios';
+import { porDiretoria, redeCarteira, unidadeSetor } from './graficosRede';
 
 const COR_FAROL: Record<TFarol, string> = { verde: CORES.ok, amarelo: CORES.warn, vermelho: CORES.bad, cinza: CORES.cinza };
 const NOME_FAROL: Record<TFarol, string> = { verde: 'No prazo', amarelo: 'Atenção', vermelho: 'Crítico', cinza: 'Sem farol' };
@@ -118,19 +119,11 @@ export function Carteira({ base, ind, projetos, programa }: { base: Base; ind: I
       ],
     };
 
-    const unidades = base.lista('unidade');
-    const porUnidade: EChartsOption = {
-      tooltip: { trigger: 'item' },
-      legend: { bottom: 0, textStyle: { color: tinta }, itemWidth: 10, itemHeight: 10 },
-      color: [CORES.verde, CORES.lima, CORES.lastro, CORES.verde2, CORES.warn, CORES.cinza],
-      series: [
-        {
-          type: 'pie', radius: ['48%', '72%'], center: ['50%', '44%'], label: { show: false }, itemStyle: { borderColor: 'transparent', borderWidth: 2 },
-          data: [...unidades.map((u) => ({ name: u.nome, value: t.aprovados.filter((p) => p.unidadeId === u.id).length })), { name: 'Sem unidade', value: t.aprovados.filter((p) => !p.unidadeId).length }].filter((d) => d.value),
-        },
-      ],
-    };
-    return { gates, beneficio, temBeneficio, porObjetivo, porEtapa, porUnidade, progEtapas, ano: meses[0].slice(0, 4) };
+    const carteira = t.aprovados.filter((p) => base.categoria(p) !== 'backlog' && base.categoria(p) !== 'cancelado');
+    const rede = redeCarteira(base, carteira, tinta);
+    const porUnidade = unidadeSetor(base, t.aprovados);
+    const diretoria = porDiretoria(base, t.aprovados);
+    return { gates, beneficio, temBeneficio, porObjetivo, porEtapa, porUnidade, diretoria, rede, progEtapas, ano: meses[0].slice(0, 4) };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [base, ind, projetos, programa]);
 
@@ -184,15 +177,25 @@ export function Carteira({ base, ind, projetos, programa }: { base: Base; ind: I
         </Painel>
       </div>
 
-      <div className="grade c3">
+      <div className="grade c2">
         <Painel titulo="Projetos por objetivo estratégico">
           <Grafico opcao={graficos.porObjetivo} altura={250} />
         </Painel>
         <Painel titulo={`Etapa atual · ${graficos.progEtapas?.nome ?? ''}`} sub="Projetos em execução">
           <Grafico opcao={graficos.porEtapa} altura={250} />
         </Painel>
-        <Painel titulo="Projetos por unidade">
-          <Grafico opcao={graficos.porUnidade} altura={250} />
+      </div>
+
+      <Painel titulo="Rede de programas, projetos e líderes">
+        <Grafico opcao={graficos.rede.opcao} altura={graficos.rede.altura} />
+      </Painel>
+
+      <div className="grade c2">
+        <Painel titulo="Projetos por unidade e setor">
+          <Grafico opcao={graficos.porUnidade} altura={340} />
+        </Painel>
+        <Painel titulo="Projetos por diretoria">
+          <Grafico opcao={graficos.diretoria} altura={340} />
         </Painel>
       </div>
 

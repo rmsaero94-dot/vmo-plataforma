@@ -20,7 +20,7 @@ import type {
   Revisao,
   Tarefa,
 } from '../domain/types';
-import { migrarParaV2, migrarParaV3 } from './migracoes';
+import { migrarParaV2, migrarParaV3, migrarParaV5 } from './migracoes';
 
 // Fase local: tudo fica no IndexedDB do navegador.
 // Fase servidor: a mesma interface de store.ts passa a chamar a API (SQL Server).
@@ -79,6 +79,8 @@ export class VmoDB extends Dexie {
       .upgrade((tx) => migrarParaV3(tx));
     // v4 (incremento 4): atas e notas do projeto.
     this.version(4).stores({ registros: 'id, projetoId, data' });
+    // v5 (incremento 6): setor e diretoria.
+    this.version(5).stores({}).upgrade((tx) => migrarParaV5(tx));
   }
 }
 

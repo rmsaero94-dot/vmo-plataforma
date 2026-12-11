@@ -32,30 +32,76 @@ function nomesAbas(abas: AbaExcel[]): string[] {
   });
 }
 
+// Padrão VMO: faixa escura com a marca e o título, cabeçalho verde, linhas zebradas, sem linhas de grade.
+const VMO = { fundo: '#0B1712', lima: '#C6E83C', verde: '#157D3C', apagado: '#A9BDB0', zebra: '#F2F6F3', linha: '#D9E3DC', texto: '#1C2A22' };
+
 function celula(v: ValorExcel, tipo: TipoColuna = 'texto') {
-  if (v === undefined || v === '') return null;
+  if (v === undefined || v === '') return { value: undefined };
   if (tipo === 'data' && typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v)) {
     const [a, m, d] = v.slice(0, 10).split('-').map(Number);
-    return { value: new Date(Date.UTC(a, m - 1, d)), type: Date, format: FORMATO.data };
+    return { value: new Date(Date.UTC(a, m - 1, d)), type: Date, format: FORMATO.data, align: 'center' as const };
   }
-  if (typeof v === 'number') return { value: v, type: Number, format: FORMATO[tipo] };
+  if (typeof v === 'number') return { value: v, type: Number, format: FORMATO[tipo], align: 'right' as const };
   return { value: String(v), type: String };
 }
 
-export async function baixarExcel(arquivo: string, abas: AbaExcel[]) {
+export interface OpcoesExcel {
+  /** Título no topo de cada aba (padrão: nome do arquivo). */
+  titulo?: string;
+  /** Linha abaixo do título (ex.: filtros, data de geração). */
+  subtitulo?: string;
+}
+
+function faixa(valor: string, n: number, estilo: Record<string, unknown>) {
+  return [{ value: valor, type: String, columnSpan: n, backgroundColor: VMO.fundo, ...estilo }, ...Array(n - 1).fill(null)];
+}
+
+export async function baixarExcel(arquivo: string, abas: AbaExcel[], opcoes: OpcoesExcel = {}) {
   const { default: escrever } = await import('write-excel-file/universal-single-thread');
   const nomes = nomesAbas(abas);
-  const folhas = abas.map((a, i) => ({
-    sheet: nomes[i],
-    stickyRowsCount: 1,
-    columns: a.colunas.map((c) => ({ width: c.largura ?? (c.tipo === 'texto' || !c.tipo ? 24 : 14) })),
-    data: [
-      a.colunas.map((c) => ({ value: c.titulo, fontWeight: 'bold' as const, backgroundColor: '#E8EFE9' })),
-      ...a.linhas.map((l) => a.colunas.map((c, j) => celula(l[j], c.tipo))),
-    ],
-  }));
+  const titulo = opcoes.titulo ?? arquivo;
+  const folhas = abas.map((a, i) => {
+    const n = Math.max(a.colunas.length, 1);
+    const sub = [nomes[i], opcoes.subtitulo].filter(Boolean).join('  ·  ');
+    const borda = { borderColor: VMO.linha, borderStyle: 'thin' };
+    return {
+      sheet: nomes[i],
+      showGridLines: false,
+      orientation: 'landscape',
+      stickyRowsCount: 5,
+      columns: a.colunas.map((c) => ({ width: c.largura ?? (c.tipo === 'texto' || !c.tipo ? 24 : 14) })),
+      data: [
+        faixa('VMO  ·  EXCELÊNCIA DE NEGÓCIOS  ·  AGEO TERMINAIS', n, { textColor: VMO.lima, fontWeight: 'bold', fontSize: 9, height: 20, alignVertical: 'center', indent: 1 }),
+        faixa(titulo, n, { textColor: '#FFFFFF', fontWeight: 'bold', fontSize: 16, height: 28, alignVertical: 'center', indent: 1 }),
+        faixa(sub, n, { textColor: VMO.apagado, fontSize: 10, height: 20, alignVertical: 'top', indent: 1 }),
+        a.colunas.map(() => ({ value: undefined, height: 8 })),
+        a.colunas.map((c) => ({
+          value: c.titulo,
+          type: String,
+          fontWeight: 'bold' as const,
+          textColor: '#FFFFFF',
+          backgroundColor: VMO.verde,
+          height: 24,
+          alignVertical: 'center' as const,
+          align: c.tipo && c.tipo !== 'texto' ? ('center' as const) : ('left' as const),
+          wrap: true,
+          ...borda,
+          borderColor: VMO.verde,
+        })),
+        ...a.linhas.map((l, r) =>
+          a.colunas.map((c, j) => ({
+            ...celula(l[j], c.tipo),
+            textColor: VMO.texto,
+            alignVertical: 'center' as const,
+            ...(r % 2 ? { backgroundColor: VMO.zebra } : {}),
+            ...borda,
+          })),
+        ),
+      ],
+    };
+  });
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const blob = await escrever(folhas as any, { fontFamily: 'Calibri', fontSize: 11 }).toBlob();
+  const blob = await escrever(folhas as any, { fontFamily: 'Calibri', fontSize: 10 }).toBlob();
   // Sem acentos no nome: alguns navegadores trocam nomes não ASCII por "download".
   const nome = arquivo.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   baixarBlob(blob, nome.endsWith('.xlsx') ? nome : `${nome}.xlsx`);

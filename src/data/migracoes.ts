@@ -3,7 +3,8 @@ import type { Transaction } from 'dexie';
 import type { Atividade, Etapa, Lookup, Parametro, Pessoa, Projeto } from '../domain/types';
 import { MINIMOS, RECOMENDADOS } from './artefatos';
 import { atividadesIniciais, CATEGORIAS_CUSTO, FATORES, HORAS_CARTEIRA, PARAMETROS_V3 } from './capacidade-inicial';
-import { entregaveisMinimos, kpisDoTexto, lookupsNovos } from './geradores';
+import { classificar, entregaveisMinimos, kpisDoTexto, lookupsNovos } from './geradores';
+import { SETORES, UNIDADE_LIQUIDOS } from '../domain/classificacao';
 
 type ProjetoV1 = Projeto & { equipeIds?: string[] };
 
@@ -58,4 +59,21 @@ export async function migrarParaV3(tx: Transaction) {
   }
   const atividades = tx.table<Atividade, string>('atividades');
   if ((await atividades.count()) === 0) await atividades.bulkAdd(atividadesIniciais(todas));
+}
+
+/** v5 (incremento 6): listas de setor e diretoria; unidade e setor sugeridos para projetos sem esses campos. */
+export async function migrarParaV5(tx: Transaction) {
+  const lookups = tx.table<Lookup, string>('lookups');
+  if ((await lookups.where('kind').equals('setor').count()) === 0)
+    await lookups.bulkPut(SETORES.map((nome, i) => ({ id: `setor-${i + 1}`, kind: 'setor' as const, nome, ordem: i + 1, ativo: true })));
+  const unidades = await lookups.where('kind').equals('unidade').toArray();
+  if (!unidades.some((u) => u.nome === UNIDADE_LIQUIDOS))
+    await lookups.put({ id: gerarId(), kind: 'unidade', nome: UNIDADE_LIQUIDOS, ordem: unidades.length + 1, ativo: true });
+  const todas = await lookups.toArray();
+  const projetos = tx.table<Projeto, string>('projetos');
+  // Só projetos da carga inicial (id prj-…); os criados na plataforma ficam como estão.
+  for (const p of (await projetos.toArray()).filter((x) => x.id.startsWith('prj-'))) {
+    const c = classificar(p.nome, todas);
+    if (!p.unidadeId || !p.setorId) await projetos.put({ ...p, unidadeId: p.unidadeId ?? c.unidadeId, setorId: p.setorId ?? c.setorId });
+  }
 }

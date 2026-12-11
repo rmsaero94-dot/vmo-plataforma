@@ -80,7 +80,7 @@ export function relatorioCarteira(c: Ctx, programaId?: string): Relatorio {
 
   const colunas: Tabela['colunas'] = [
     { titulo: 'Código', largura: 10 },
-    { titulo: 'Projeto', largura: 44 },
+    { titulo: 'Projeto', largura: 62 },
     { titulo: 'Programa', largura: 10, opcional: true },
     { titulo: 'Líder', largura: 18, opcional: true },
     { titulo: 'Sponsor', largura: 18, opcional: true },
