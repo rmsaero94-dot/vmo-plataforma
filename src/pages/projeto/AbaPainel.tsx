@@ -1,3 +1,4 @@
+import { abertos, criticidade, TAG_CRITICIDADE, TIPO_PONTO, ultimoStatus } from '../../domain/status';
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router';
 import type { EChartsOption } from 'echarts';
@@ -43,6 +44,9 @@ export function AbaPainel({ base, projeto }: { base: Base; projeto: Projeto }) {
   const entregaveis = ind.entregaveis.filter((e) => e.projetoId === projeto.id);
   const kpis = ind.kpis.filter((k) => k.projetoId === projeto.id).sort((a, b) => a.ordem - b.ordem);
   const subprojetos = base.projetos.filter((p) => p.paiId === projeto.id);
+  const ultimo = ultimoStatus(ind.statusSemanais.filter((x) => x.projetoId === projeto.id));
+  const ordemCrit = { alta: 0, media: 1, baixa: 2 };
+  const pontos = abertos(ind.riscos.filter((x) => x.projetoId === projeto.id)).sort((a, b) => ordemCrit[criticidade(a, hj)] - ordemCrit[criticidade(b, hj)]);
 
   const desvio = r.avancoPrevisto - r.avancoReal;
   const farolPrazo = base.farol(projeto);
@@ -114,6 +118,58 @@ export function AbaPainel({ base, projeto }: { base: Base; projeto: Projeto }) {
           nota={r.beneficioMeta ? `Meta ${moedaCurta(r.beneficioMeta)}` : 'Sem meta financeira'}
           barra={r.beneficioMeta ? r.beneficioRealizado / r.beneficioMeta : undefined}
         />
+      </div>
+
+      <div className="grade c2">
+        <div className="card clicavel" onClick={() => navigate(`/projeto/${projeto.id}?aba=status`)}>
+          <div className="card-topo">
+            <h2>Último status</h2>
+            {ultimo && (
+              <span className="fraco num" style={{ marginLeft: 'auto', fontSize: 13 }}>
+                {formatarData(ultimo.data)} · {nomePessoa(base.pessoas, ultimo.autorId)}
+              </span>
+            )}
+          </div>
+          <div className="card-corpo">
+            {ultimo ? (
+              <div style={{ display: 'grid', gap: 8 }}>
+                <Farol valor={ultimo.farol} rotulo />
+                {ultimo.realizado && <div className="texto-livre corta3"><b>Realizado: </b>{ultimo.realizado}</div>}
+                {ultimo.proximos && <div className="texto-livre corta3"><b>Próximos: </b>{ultimo.proximos}</div>}
+              </div>
+            ) : (
+              <div className="vazio">Nenhum status semanal registrado.</div>
+            )}
+          </div>
+        </div>
+        <div className="card tabela-wrap clicavel" onClick={() => navigate(`/projeto/${projeto.id}?aba=status`)}>
+          <div className="card-topo">
+            <h2>Riscos, issues e decisões abertos</h2>
+            <span className="fraco" style={{ marginLeft: 'auto', fontSize: 13 }}>
+              {pontos.length} aberto(s){pontos.some((x) => x.escalonar) ? ' · escalonado ao Comitê' : ''}
+            </span>
+          </div>
+          <table className="tabela compacta">
+            <tbody>
+              {pontos.slice(0, 5).map((x) => {
+                const [rot, cls] = TAG_CRITICIDADE[criticidade(x, hj)];
+                return (
+                  <tr key={x.id}>
+                    <td style={{ width: 90 }}>{TIPO_PONTO[x.tipo]}</td>
+                    <td className="quebra">{x.titulo}</td>
+                    <td style={{ width: 70 }}><span className={`tag ${cls}`}>{rot}</span></td>
+                    <td className="num" style={{ width: 90 }}>{formatarData(x.prazo) || '—'}</td>
+                  </tr>
+                );
+              })}
+              {!pontos.length && (
+                <tr>
+                  <td className="vazio">Nenhum ponto em aberto.</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
 
       <div className="grade c3">

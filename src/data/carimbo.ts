@@ -3,7 +3,7 @@
 // gravam sem carimbo novo (mantêm o que veio), para não parecer que algo foi editado.
 import type { DBCore, Middleware } from 'dexie';
 
-export const TABELAS_CARIMBADAS = new Set(['projetos', 'etapasProjeto', 'tarefas', 'kpis', 'medicoes', 'entregaveis', 'revisoes', 'apontamentos', 'custos', 'registros']);
+export const TABELAS_CARIMBADAS = new Set(['projetos', 'etapasProjeto', 'tarefas', 'kpis', 'medicoes', 'entregaveis', 'revisoes', 'apontamentos', 'custos', 'registros', 'statusSemanais', 'riscos']);
 
 let desligado = 0;
 /** Executa gravações mantendo os carimbos que os registros já trazem. */

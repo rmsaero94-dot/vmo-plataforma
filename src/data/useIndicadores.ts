@@ -5,7 +5,7 @@ import { resumoProjeto, type ResumoProjeto } from '../domain/indicadores';
 import { horasPrevistas, resumoCusto, type ResumoCusto } from '../domain/custos';
 import { hoje } from '../domain/rules';
 import { ETAPA_GERAL } from '../domain/types';
-import type { Apontamento, CustoArea, CustoDireto, Entregavel, Kpi, Medicao, Parametro, Projeto, Tarefa } from '../domain/types';
+import type { PontoAtencao, StatusSemanal, Apontamento, CustoArea, CustoDireto, Entregavel, Kpi, Medicao, Parametro, Projeto, Tarefa } from '../domain/types';
 
 export interface Indicadores {
   tarefas: Tarefa[];
@@ -15,6 +15,8 @@ export interface Indicadores {
   apontamentos: Apontamento[];
   custos: CustoDireto[];
   custosArea: CustoArea[];
+  statusSemanais: StatusSemanal[];
+  riscos: PontoAtencao[];
   parametro: (chave: string, padrao: number) => number;
   resumo: (p: Projeto) => ResumoProjeto;
   custo: (p: Projeto) => ResumoCusto;
@@ -31,9 +33,11 @@ export function useIndicadores(base: Base | undefined): Indicadores | undefined 
   const apontamentos = useTabela<Apontamento>('apontamentos');
   const custos = useTabela<CustoDireto>('custos');
   const custosArea = useTabela<CustoArea>('custosArea');
+  const statusSemanais = useTabela<StatusSemanal>('statusSemanais');
+  const riscos = useTabela<PontoAtencao>('riscos');
 
   return useMemo(() => {
-    if (!base || !tarefas || !kpis || !medicoes || !entregaveis || !parametros || !apontamentos || !custos || !custosArea) return undefined;
+    if (!base || !tarefas || !kpis || !medicoes || !entregaveis || !parametros || !apontamentos || !custos || !custosArea || !statusSemanais || !riscos) return undefined;
     const agrupar = <T,>(xs: T[], chave: (x: T) => string) => {
       const m = new Map<string, T[]>();
       xs.forEach((x) => m.set(chave(x), [...(m.get(chave(x)) ?? []), x]));
@@ -60,6 +64,8 @@ export function useIndicadores(base: Base | undefined): Indicadores | undefined 
       apontamentos,
       custos,
       custosArea,
+      statusSemanais,
+      riscos,
       parametro,
       valorHora,
       custo: (p) => {
@@ -96,5 +102,5 @@ export function useIndicadores(base: Base | undefined): Indicadores | undefined 
         return r;
       },
     };
-  }, [base, tarefas, kpis, medicoes, entregaveis, parametros, apontamentos, custos, custosArea]);
+  }, [base, tarefas, kpis, medicoes, entregaveis, parametros, apontamentos, custos, custosArea, statusSemanais, riscos]);
 }

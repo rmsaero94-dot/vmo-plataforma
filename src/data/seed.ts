@@ -118,6 +118,7 @@ export const PARAMETROS: Parametro[] = [
   { chave: 'capacidade.limiteCoordenador', valor: 1.2 },
   { chave: 'hh.valorPadrao', valor: 75 },
   { chave: 'pendencia.diasSemAtualizacao', valor: 7 },
+  { chave: 'status.diasCorte', valor: 7 },
   ...PARAMETROS_V2,
   ...PARAMETROS_V3,
 ];

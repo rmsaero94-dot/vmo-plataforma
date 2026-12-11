@@ -20,8 +20,15 @@ import { AbaPainel } from './AbaPainel';
 import { AbaBeneficios } from './AbaBeneficios';
 import { AbaCustos } from './AbaCustos';
 import { AbaRegistros } from './AbaRegistros';
+import { AbaStatus } from './AbaStatus';
+import { useIndicadores } from '../../data/useIndicadores';
 
-type Aba = 'painel' | 'geral' | 'etapas' | 'cronograma' | 'registros' | 'custos' | 'beneficios' | 'subprojetos' | 'historico';
+function StatusComDados({ base, projeto }: { base: Base; projeto: Projeto }) {
+  const ind = useIndicadores(base);
+  return ind ? <AbaStatus base={base} ind={ind} projeto={projeto} /> : <Carregando />;
+}
+
+type Aba = 'painel' | 'geral' | 'status' | 'etapas' | 'cronograma' | 'registros' | 'custos' | 'beneficios' | 'subprojetos' | 'historico';
 
 export function ProjetoPage() {
   const { id } = useParams();
@@ -51,6 +58,7 @@ function Ficha({ base, projeto }: { base: Base; projeto: Projeto }) {
     ? [
         ['painel', 'Painel'],
         ['geral', 'Ficha'],
+        ['status', 'Status e riscos'],
         ['etapas', 'Etapas e entregáveis'],
         ['cronograma', 'Cronograma'],
         ['registros', 'Atas e documentos'],
@@ -111,6 +119,7 @@ function Ficha({ base, projeto }: { base: Base; projeto: Projeto }) {
       <Abas abas={abas} ativa={aba} onChange={setAba} />
 
       {aba === 'painel' && <AbaPainel base={base} projeto={projeto} />}
+      {aba === 'status' && <StatusComDados base={base} projeto={projeto} />}
       {aba === 'registros' && <AbaRegistros base={base} projeto={projeto} />}
       {aba === 'custos' && <AbaCustos base={base} projeto={projeto} />}
       {aba === 'beneficios' && <AbaBeneficios base={base} projeto={projeto} podeEditar={podeEditar} />}

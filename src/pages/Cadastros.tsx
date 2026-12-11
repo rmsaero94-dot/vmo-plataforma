@@ -375,6 +375,7 @@ const ROTULOS: Record<string, string> = {
   'capacidade.limiteCoordenador': 'Ocupação: limite do coordenador',
   'hh.valorPadrao': 'Valor padrão do HH (R$/h)',
   'pendencia.diasSemAtualizacao': 'Dias sem atualização para gerar pendência',
+  'status.diasCorte': 'Dias até cobrar o status semanal do líder',
   'roi.custoAreaAnual': 'ROI: custo anual orçado da área (R$)',
   'roi.meta': 'ROI: meta (x)',
   'capacidade.ano': 'Capacidade: ano em análise',

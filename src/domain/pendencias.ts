@@ -1,6 +1,7 @@
 // Pendências de cada pessoa, calculadas a partir dos dados (nada é guardado). Sem e-mail: aparecem no sino e na Minha mesa.
-import type { Entregavel, Etapa, EtapaProjeto, ISODate, Kpi, Medicao, Pessoa, Projeto, StatusCategoria, Tarefa } from './types.ts';
+import type { PontoAtencao, StatusSemanal, Entregavel, Etapa, EtapaProjeto, ISODate, Kpi, Medicao, Pessoa, Projeto, StatusCategoria, Tarefa } from './types.ts';
 import { diasEntre, somarMeses } from './rules.ts';
+import { diasSemStatus, vencidos } from './status.ts';
 
 export type Gravidade = 'alta' | 'media' | 'baixa';
 
@@ -8,7 +9,7 @@ export interface Pendencia {
   id: string;
   projetoId?: string;
   /** Aba do projeto que resolve a pendência. */
-  aba?: 'etapas' | 'cronograma' | 'beneficios' | 'geral' | 'painel';
+  aba?: 'etapas' | 'cronograma' | 'beneficios' | 'geral' | 'painel' | 'status';
   gravidade: Gravidade;
   texto: string;
   detalhe?: string;
@@ -25,7 +26,13 @@ export interface DadosPendencias {
   medicoes: Medicao[];
   inicioMedicao: (p: Projeto) => ISODate | undefined;
   diasSemAtualizacao: number;
+  statusSemanais?: StatusSemanal[];
+  riscos?: PontoAtencao[];
+  /** Dias corridos até o status semanal ser cobrado. */
+  diasStatus?: number;
 }
+
+const ROTULO_TIPO: Record<PontoAtencao['tipo'], string> = { risco: 'Risco', issue: 'Issue', decisao: 'Decisão' };
 
 const ORDEM: Record<Gravidade, number> = { alta: 0, media: 1, baixa: 2 };
 
@@ -43,6 +50,10 @@ export function pendencias(u: Pessoa | undefined, d: DadosPendencias, ref: ISODa
       const p = d.projetos.find((x) => x.id === ep.projetoId);
       if (p) lista.push({ id: `gate-${ep.id}`, projetoId: p.id, aba: 'etapas', gravidade: 'alta', texto: `Decidir gate ${etapa(ep.etapaId)?.codigo ?? ''} de ${p.codigo}`, detalhe: p.nome });
     }
+    for (const r of (d.riscos ?? []).filter((x) => x.escalonar && x.situacao !== 'fechado')) {
+      const p = d.projetos.find((x) => x.id === r.projetoId);
+      if (p) lista.push({ id: `comite-${r.id}`, projetoId: p.id, aba: 'status', gravidade: 'alta', texto: `Levar ao Comitê: ${r.titulo}`, detalhe: `${p.codigo} · ${ROTULO_TIPO[r.tipo]}` });
+    }
     for (const p of emExecucao.filter(semAtualizacao))
       lista.push({ id: `inativo-${p.id}`, projetoId: p.id, aba: 'painel', gravidade: 'media', texto: `${p.codigo} sem atualização há ${diasEntre(p.atualizadoEm.slice(0, 10), ref)} dias`, detalhe: p.nome });
   }
@@ -56,6 +67,10 @@ export function pendencias(u: Pessoa | undefined, d: DadosPendencias, ref: ISODa
       if (ep?.situacao === 'devolvida') lista.push({ id: `gdev-${ep.id}`, projetoId: p.id, aba: 'etapas', gravidade: 'alta', texto: `Gate ${etapa(ep.etapaId)?.codigo} de ${p.codigo} devolvido`, detalhe: ep.comentario });
       else if (ep?.fimPlanejado && ep.fimPlanejado < ref && ep.situacao !== 'aguardando_aprovacao' && ep.situacao !== 'aprovada')
         lista.push({ id: `gvenc-${ep.id}`, projetoId: p.id, aba: 'etapas', gravidade: 'alta', texto: `Gate ${etapa(ep.etapaId)?.codigo} de ${p.codigo} vencido em ${ep.fimPlanejado.split('-').reverse().join('/')}`, detalhe: 'Envie para aprovação ou replaneje' });
+      const st = (d.statusSemanais ?? []).filter((x) => x.projetoId === p.id);
+      const dias = diasSemStatus(st, p.inicioPlanejado, ref);
+      if (d.statusSemanais && dias > (d.diasStatus ?? 7))
+        lista.push({ id: `status-${p.id}`, projetoId: p.id, aba: 'status', gravidade: 'media', texto: `Registrar status semanal de ${p.codigo}`, detalhe: st.length ? `Último há ${dias} dias` : 'Nenhum status registrado' });
       if (u.perfil === 'lider' && semAtualizacao(p))
         lista.push({ id: `inativo-${p.id}`, projetoId: p.id, aba: 'cronograma', gravidade: 'media', texto: `Atualizar ${p.codigo}: ${diasEntre(p.atualizadoEm.slice(0, 10), ref)} dias sem atualização`, detalhe: p.nome });
       // KPI sem medição do mês anterior, dentro dos 12 meses de acompanhamento.
@@ -79,6 +94,12 @@ export function pendencias(u: Pessoa | undefined, d: DadosPendencias, ref: ISODa
       const prazo = e.prazo ?? d.etapasProjeto.find((ep) => ep.projetoId === e.projetoId && ep.etapaId === e.etapaId)?.fimPlanejado;
       if (prazo && prazo < ref) lista.push({ id: `ent-${e.id}`, projetoId: e.projetoId, aba: 'etapas', gravidade: 'baixa', texto: `Entregável vencido em ${codigo(e.projetoId)}: ${e.nome}` });
     }
+  }
+  // Riscos, issues e decisões vencidos de que a pessoa é dona.
+  const ativosId = new Set(emExecucao.map((p) => p.id));
+  for (const r of vencidos((d.riscos ?? []).filter((x) => x.donoId === u.id && ativosId.has(x.projetoId)), ref)) {
+    const p = d.projetos.find((x) => x.id === r.projetoId);
+    lista.push({ id: `ponto-${r.id}`, projetoId: r.projetoId, aba: 'status', gravidade: 'alta', texto: `${ROTULO_TIPO[r.tipo]} vencido(a) em ${p?.codigo ?? ''}: ${r.titulo}`, detalhe: `Prazo ${r.prazo!.split('-').reverse().join('/')}` });
   }
   return lista.sort((a, b) => ORDEM[a.gravidade] - ORDEM[b.gravidade]);
 }

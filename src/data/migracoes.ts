@@ -77,3 +77,9 @@ export async function migrarParaV5(tx: Transaction) {
     if (!p.unidadeId || !p.setorId) await projetos.put({ ...p, unidadeId: p.unidadeId ?? c.unidadeId, setorId: p.setorId ?? c.setorId });
   }
 }
+
+/** v7 (incremento 8): parâmetro do status semanal. */
+export async function migrarParaV7(tx: Transaction) {
+  const params = tx.table<Parametro, string>('parametros');
+  if (!(await params.get('status.diasCorte'))) await params.put({ chave: 'status.diasCorte', valor: 7 });
+}

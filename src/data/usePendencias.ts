@@ -22,6 +22,9 @@ export function usePendencias(base: Base | undefined, ind: Indicadores | undefin
         medicoes: ind.medicoes,
         inicioMedicao: (p) => inicioMedicaoPadrao(base.etapasDe(p), p.fimPlanejado),
         diasSemAtualizacao: ind.parametro('pendencia.diasSemAtualizacao', 7),
+        statusSemanais: ind.statusSemanais,
+        riscos: ind.riscos,
+        diasStatus: ind.parametro('status.diasCorte', 7),
       },
       hoje(),
     );

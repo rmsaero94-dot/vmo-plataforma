@@ -1,3 +1,4 @@
+import { abertos, criticidade, TAG_CRITICIDADE, TIPO_PONTO } from '../../domain/status';
 // Monta os relatórios como dados neutros (destaques, gráficos e tabelas). A mesma estrutura vira tela, PDF (impressão) e Excel.
 import type { Base } from '../../data/useBase';
 import type { Indicadores } from '../../data/useIndicadores';
@@ -253,6 +254,8 @@ export function relatorioProjeto(c: Ctx, p: Projeto, registros: Registro[]): Rel
   const kpis = ind.kpis.filter((q) => q.projetoId === p.id).sort((a, b) => a.ordem - b.ordem);
   const atas = registros.filter((r) => r.projetoId === p.id).sort((a, b) => b.data.localeCompare(a.data));
   const pts = curvaS(doProjeto, ref);
+  const status = ind.statusSemanais.filter((q) => q.projetoId === p.id).sort((a, b) => b.data.localeCompare(a.data));
+  const pontos = abertos(ind.riscos.filter((q) => q.projetoId === p.id));
 
   const ficha: [string, string][] = [
     ['Programa', base.programa(p.programaId)?.nome ?? ''],
@@ -279,6 +282,7 @@ export function relatorioProjeto(c: Ctx, p: Projeto, registros: Registro[]): Rel
       ['Avanço real / previsto', x.tarefasTotal ? `${pct(x.avancoReal)} / ${pct(x.avancoPrevisto)}` : '—'],
       ['Entregáveis prontos', fracao(x.entregaveisProntos, x.entregaveisTotal)],
       ['Tarefas atrasadas', String(x.tarefasAtrasadas)],
+      ['Riscos e issues abertos', String(pontos.length)],
       ['Custo', FAROL[k.farol]],
       ['Benefício realizado / meta', `${moedaCurta(x.beneficioRealizado)} / ${moedaCurta(x.beneficioMeta)}`],
     ],
@@ -315,6 +319,20 @@ export function relatorioProjeto(c: Ctx, p: Projeto, registros: Registro[]): Rel
         colunas: [{ titulo: 'Data', tipo: 'data' }, { titulo: 'Tipo', largura: 8 }, { titulo: 'Título', largura: 30 }, { titulo: 'Decisões', largura: 50 }, { titulo: 'Encaminhamentos', largura: 50 }],
         linhas: atas.map((a) => [a.data, a.tipo === 'ata' ? 'Ata' : 'Nota', a.titulo, a.decisoes, a.encaminhamentos]),
         vazio: 'Nenhuma ata ou nota registrada.',
+      },
+      {
+        nome: 'Status',
+        titulo: 'Status semanal (últimos 8)',
+        colunas: [{ titulo: 'Data', tipo: 'data' }, { titulo: 'Farol', largura: 10 }, { titulo: 'Avanço', tipo: 'pct' }, { titulo: 'Realizado', largura: 50 }, { titulo: 'Próximos passos', largura: 50 }, { titulo: 'Pontos de atenção', largura: 40 }],
+        linhas: status.slice(0, 8).map((q) => [q.data, FAROL[q.farol], q.avanco, q.realizado, q.proximos, q.atencao]),
+        vazio: 'Nenhum status semanal registrado.',
+      },
+      {
+        nome: 'Riscos',
+        titulo: 'Riscos, issues e decisões em aberto',
+        colunas: [{ titulo: 'Tipo', largura: 14 }, { titulo: 'Descrição', largura: 44 }, { titulo: 'Criticidade', largura: 11 }, { titulo: 'Dono', largura: 18 }, { titulo: 'Prazo', tipo: 'data' }, { titulo: 'Resposta', largura: 40 }, { titulo: 'Comitê', largura: 10 }],
+        linhas: pontos.map((q) => [TIPO_PONTO[q.tipo], q.titulo, TAG_CRITICIDADE[criticidade(q, ref)][0], nomePessoa(base.pessoas, q.donoId), q.prazo, q.resposta, q.escalonar ? 'Sim' : '']),
+        vazio: 'Nenhum risco, issue ou decisão em aberto.',
       },
     ],
   };

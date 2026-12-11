@@ -6,7 +6,7 @@ import { comSubprojetos } from '../domain/pacote';
 import { contagemVazia, excluidosDesde, mesclarRegistros, type ComCarimbo, type Contagem } from '../domain/mesclar';
 import { semCarimbo } from './carimbo';
 import { proximoCodigo } from '../domain/rules';
-import type { Lookup, Apontamento, CustoDireto, Entregavel, EtapaProjeto, Kpi, Medicao, Pessoa, Projeto, Registro, Revisao, Tarefa } from '../domain/types';
+import type { PontoAtencao, StatusSemanal, Lookup, Apontamento, CustoDireto, Entregavel, EtapaProjeto, Kpi, Medicao, Pessoa, Projeto, Registro, Revisao, Tarefa } from '../domain/types';
 
 export interface PacoteProjetos {
   formato: 'vmo-pacote';
@@ -24,6 +24,9 @@ export interface PacoteProjetos {
     apontamentos: Apontamento[];
     custos: CustoDireto[];
     registros: Registro[];
+    /** Pacotes da versão inc7 ou anterior não trazem. */
+    statusSemanais?: StatusSemanal[];
+    riscos?: PontoAtencao[];
     /** Cadastros de apoio: entram só se não existirem no destino (nunca sobrescrevem). */
     pessoas?: Pessoa[];
     lookups?: Lookup[];
@@ -33,7 +36,7 @@ export interface PacoteProjetos {
 }
 
 /** Tabelas ligadas ao projeto pelo campo projetoId. */
-const POR_PROJETO = ['etapasProjeto', 'tarefas', 'kpis', 'entregaveis', 'apontamentos', 'custos', 'registros'] as const;
+const POR_PROJETO = ['etapasProjeto', 'tarefas', 'kpis', 'entregaveis', 'apontamentos', 'custos', 'registros', 'statusSemanais', 'riscos'] as const;
 
 export function validarPacote(obj: unknown): obj is PacoteProjetos {
   const p = obj as PacoteProjetos;
@@ -66,6 +69,8 @@ export async function exportarPacote(ids: string[], autor: Pessoa): Promise<Paco
       apontamentos: await de('apontamentos'),
       custos: await de('custos'),
       registros: await de('registros'),
+      statusSemanais: await de('statusSemanais'),
+      riscos: await de('riscos'),
       // Sem valor de HH: dado restrito ao gestor.
       pessoas: (await db.pessoas.toArray()).map(({ valorHora: _v, ...p }) => p),
       lookups: await db.lookups.toArray(),

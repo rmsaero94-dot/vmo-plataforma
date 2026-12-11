@@ -18,9 +18,11 @@ import type {
   Programa,
   Projeto,
   Revisao,
+  PontoAtencao,
+  StatusSemanal,
   Tarefa,
 } from '../domain/types';
-import { migrarParaV2, migrarParaV3, migrarParaV5 } from './migracoes';
+import { migrarParaV2, migrarParaV3, migrarParaV5, migrarParaV7 } from './migracoes';
 import { middlewareCarimbo } from './carimbo';
 
 /** Foto dos registros de um projeto na última troca de pacote (para saber o que foi excluído depois). */
@@ -53,6 +55,8 @@ export class VmoDB extends Dexie {
   parametros!: Table<Parametro, string>;
   auditoria!: Table<Auditoria, string>;
   sincronias!: Table<Sincronia, string>;
+  statusSemanais!: Table<StatusSemanal, string>;
+  riscos!: Table<PontoAtencao, string>;
 
   constructor() {
     super('vmo-plataforma');
@@ -92,6 +96,8 @@ export class VmoDB extends Dexie {
     this.version(5).stores({}).upgrade((tx) => migrarParaV5(tx));
     // v6 (incremento 7): foto da última troca de pacote por projeto.
     this.version(6).stores({ sincronias: 'projetoId' });
+    // v7 (incremento 8): status semanal; riscos, issues e decisões.
+    this.version(7).stores({ statusSemanais: 'id, projetoId, data', riscos: 'id, projetoId' }).upgrade((tx) => migrarParaV7(tx));
     this.use(middlewareCarimbo);
   }
 }

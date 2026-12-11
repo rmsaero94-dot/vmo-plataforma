@@ -306,6 +306,45 @@ export interface Registro {
   criadoEm: string;
 }
 
+/** Status semanal do líder (RF19/RF20). O farol é o calculado pela régua no momento do registro. */
+export interface StatusSemanal {
+  id: ID;
+  projetoId: ID;
+  data: ISODate;
+  farol: 'verde' | 'amarelo' | 'vermelho' | 'cinza';
+  /** Avanço real no registro (0 a 1). */
+  avanco: number;
+  realizado: string;
+  proximos: string;
+  atencao?: string;
+  autorId: ID;
+}
+
+export type TipoPonto = 'risco' | 'issue' | 'decisao';
+export type SituacaoPonto = 'aberto' | 'tratando' | 'fechado';
+
+/** Risco, issue (problema já ocorrido) ou decisão pendente do projeto (RF21). */
+export interface PontoAtencao {
+  id: ID;
+  projetoId: ID;
+  tipo: TipoPonto;
+  titulo: string;
+  descricao?: string;
+  donoId?: ID;
+  prazo?: ISODate;
+  /** Só risco: 1 baixa, 2 média, 3 alta. */
+  probabilidade?: 1 | 2 | 3;
+  /** Risco e issue: 1 baixo, 2 médio, 3 alto. */
+  impacto?: 1 | 2 | 3;
+  /** Plano de resposta, ação corretiva ou decisão tomada. */
+  resposta?: string;
+  situacao: SituacaoPonto;
+  /** Levar ao Comitê. */
+  escalonar: boolean;
+  criadoEm: string;
+  fechadoEm?: ISODate;
+}
+
 export interface Parametro {
   chave: string;
   valor: number | string;
@@ -339,6 +378,8 @@ export const TABELAS = [
   'custosArea',
   'atividades',
   'registros',
+  'statusSemanais',
+  'riscos',
   'parametros',
   'auditoria',
 ] as const;
