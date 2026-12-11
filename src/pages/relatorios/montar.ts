@@ -270,7 +270,8 @@ export function relatorioProjeto(c: Ctx, p: Projeto, registros: Registro[]): Rel
     ['Origem', lookup('origem', p.origemId)],
     ['Planejado', `${formatarData(p.inicioPlanejado)} a ${formatarData(p.fimPlanejado)}`],
     ['Real', p.inicioReal ? `${formatarData(p.inicioReal)} a ${formatarData(p.fimReal) || 'em andamento'}` : 'Não iniciado'],
-    ['Horas apontadas / previstas', `${Math.round(k.horasApontadas)} / ${Math.round(k.horasPrevistas)} h`],
+    ['Horas do líder / previstas', `${Math.round(k.horasApontadas)} / ${Math.round(k.horasPrevistas)} h`],
+    ['Horas de suporte (time)', `${Math.round(k.horasSuporte)} h`],
     ['Custo direto realizado / orçado', `${moedaCurta(k.diretoRealizado)} / ${moedaCurta(k.diretoOrcado)}`],
     ...(c.gestor ? [['HH realizado / previsto (R$)', `${moedaCurta(k.hhRealizado)} / ${moedaCurta(k.hhPrevisto)}`] as [string, string]] : []),
   ];
@@ -414,6 +415,7 @@ export function relatorioPerformance(c: Ctx): Relatorio {
   const ref = hoje();
   const aprovados = base.projetos.filter((p) => p.aprovacao === 'aprovado');
   const idsAprovados = new Set(aprovados.map((p) => p.id));
+  const liderDe = (projetoId: string) => base.projetos.find((p) => p.id === projetoId)?.liderId;
   const dados = base.pessoas
     .filter((p) => p.ativo && p.perfil !== 'sponsor')
     .map((u) => {
@@ -432,12 +434,14 @@ export function relatorioPerformance(c: Ctx): Relatorio {
         concluidas: minhas.filter((t) => t.situacao === 'concluida').length,
         abertas: abertas.length,
         atrasadas: abertas.filter((t) => t.fim < ref).length,
-        horas: Math.round(ind.apontamentos.filter((a) => a.pessoaId === u.id && a.data.startsWith(c.ano)).reduce((a, x) => a + x.horas, 0)),
+        // Horas como líder do projeto x como suporte em projetos de outros líderes.
+        horas: Math.round(ind.apontamentos.filter((a) => a.pessoaId === u.id && a.data.startsWith(c.ano) && liderDe(a.projetoId) === u.id).reduce((a, x) => a + x.horas, 0)),
+        horasSuporte: Math.round(ind.apontamentos.filter((a) => a.pessoaId === u.id && a.data.startsWith(c.ano) && liderDe(a.projetoId) !== u.id).reduce((a, x) => a + x.horas, 0)),
         horasPrev: Math.round(lidera.reduce((a, p) => a + ind.custo(p).horasPrevistas, 0)),
         beneficio: rs.reduce((a, r) => a + r.beneficioRealizado, 0),
       };
     })
-    .filter((d) => d.ativos || d.finalizados || d.concluidas || d.abertas || d.horas);
+    .filter((d) => d.ativos || d.finalizados || d.concluidas || d.abertas || d.horas || d.horasSuporte);
   const nomes = dados.map((d) => d.nome.split(' ')[0]);
   return {
     titulo: 'Performance dos colaboradores',
@@ -445,7 +449,7 @@ export function relatorioPerformance(c: Ctx): Relatorio {
     destaques: [
       ['Pessoas com atividade', String(dados.length)],
       ['Tarefas atrasadas', String(dados.reduce((a, d) => a + d.atrasadas, 0))],
-      ['Horas apontadas no ano', `${dados.reduce((a, d) => a + d.horas, 0).toLocaleString('pt-BR')} h`],
+      ['Horas apontadas no ano (líder + suporte)', `${dados.reduce((a, d) => a + d.horas + d.horasSuporte, 0).toLocaleString('pt-BR')} h`],
     ],
     graficos: [
       {
@@ -465,7 +469,8 @@ export function relatorioPerformance(c: Ctx): Relatorio {
         titulo: `Horas apontadas x previstas (${c.ano})`,
         opcao: barras(nomes, [
           { nome: 'Previstas (projetos liderados)', cor: CORES.cinza, valores: dados.map((d) => d.horasPrev) },
-          { nome: 'Apontadas', cor: CORES.verde, valores: dados.map((d) => d.horas) },
+          { nome: 'Como líder', cor: CORES.verde, valores: dados.map((d) => d.horas) },
+          { nome: 'Como suporte', cor: CORES.lima, valores: dados.map((d) => d.horasSuporte) },
         ]),
         vazio: dados.length ? undefined : 'Sem dados.',
       },
@@ -483,11 +488,12 @@ export function relatorioPerformance(c: Ctx): Relatorio {
           { titulo: 'Tarefas concluídas', tipo: 'num' },
           { titulo: 'Tarefas abertas', tipo: 'num' },
           { titulo: 'Tarefas atrasadas', tipo: 'num' },
-          { titulo: 'Horas apontadas', tipo: 'num' },
+          { titulo: 'Horas como líder', tipo: 'num' },
+          { titulo: 'Horas de suporte', tipo: 'num' },
           { titulo: 'Horas previstas', tipo: 'num', opcional: true },
           { titulo: 'Benefício realizado', tipo: 'moeda', opcional: true },
         ],
-        linhas: dados.map((d) => [d.nome, d.ativos, d.finalizados, d.criticos, d.desvio, d.concluidas, d.abertas, d.atrasadas, d.horas, d.horasPrev, d.beneficio]),
+        linhas: dados.map((d) => [d.nome, d.ativos, d.finalizados, d.criticos, d.desvio, d.concluidas, d.abertas, d.atrasadas, d.horas, d.horasSuporte, d.horasPrev, d.beneficio]),
         vazio: 'Sem dados de execução.',
       },
     ],

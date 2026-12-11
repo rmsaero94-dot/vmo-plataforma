@@ -101,12 +101,17 @@ export const ocupacao = (c: CargaPessoa, mes: string) => ((c.projetos.get(mes) ?
 
 export interface ResumoCusto {
   horasPrevistas: number;
+  /** Horas do líder (base da aderência, comparadas às previstas do líder). */
   horasApontadas: number;
+  /** Horas de suporte: outras pessoas do time (ex.: outro líder ajudando). */
+  horasSuporte: number;
   diretoOrcado: number;
   diretoRealizado: number;
   /** Custo das horas (R$), só para o gestor. */
   hhPrevisto: number;
   hhRealizado: number;
+  hhLider: number;
+  hhSuporte: number;
   /** Parte do prazo já decorrida (0 a 1). */
   prazo: number;
   farol: Farol;
@@ -129,7 +134,12 @@ export function resumoCusto(args: {
   ref: ISODate;
 }): ResumoCusto {
   const { projeto } = args;
-  const horasApontadas = args.apontamentos.reduce((a, x) => a + x.horas, 0);
+  // Apontamento de quem não é o líder do projeto conta como suporte do time.
+  const doLider = args.apontamentos.filter((x) => x.pessoaId === projeto.liderId);
+  const suporte = args.apontamentos.filter((x) => x.pessoaId !== projeto.liderId);
+  const hh = (xs: Apontamento[]) => xs.reduce((a, x) => a + x.horas * args.valorHora(x.pessoaId), 0);
+  const horasApontadas = doLider.reduce((a, x) => a + x.horas, 0);
+  const horasSuporte = suporte.reduce((a, x) => a + x.horas, 0);
   const diretoRealizado = args.custos.reduce((a, x) => a + x.valor, 0);
   const diretoOrcado = projeto.orcamentoDireto ?? 0;
   const prazo = prazoDecorrido(projeto.inicioPlanejado, projeto.fimPlanejado, args.ref);
@@ -142,10 +152,13 @@ export function resumoCusto(args: {
   return {
     horasPrevistas: args.horasPrevistas,
     horasApontadas,
+    horasSuporte,
     diretoOrcado,
     diretoRealizado,
     hhPrevisto: args.horasPrevistas * args.valorHoraLider,
-    hhRealizado: args.apontamentos.reduce((a, x) => a + x.horas * args.valorHora(x.pessoaId), 0),
+    hhRealizado: hh(doLider) + hh(suporte),
+    hhLider: hh(doLider),
+    hhSuporte: hh(suporte),
     prazo,
     farol,
     desvio,

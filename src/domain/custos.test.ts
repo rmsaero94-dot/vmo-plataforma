@@ -60,6 +60,17 @@ test('aderência a custo: consumo à frente do prazo acende o farol', () => {
   assert.equal(ok.hhPrevisto, 15000);
   const ruim = resumoCusto({ ...base, apontamentos: [], custos: [{ id: '1', projetoId: 'a', data: '2027-03-01', descricao: 'x', valor: 8000 }] });
   assert.equal(ruim.farol, 'vermelho');
+  const ajuda = resumoCusto({
+    ...base,
+    apontamentos: [
+      { id: '1', projetoId: 'a', pessoaId: 'l', data: '2027-03-01', horas: 10 },
+      { id: '2', projetoId: 'a', pessoaId: 'outro', data: '2027-03-02', horas: 4 },
+    ],
+    custos: [],
+  });
+  assert.equal(ajuda.horasApontadas, 10);
+  assert.equal(ajuda.horasSuporte, 4);
+  assert.equal(ajuda.hhRealizado, ajuda.hhLider + ajuda.hhSuporte);
   const sem = resumoCusto({ ...base, apontamentos: [], custos: [] });
   assert.equal(sem.farol, 'cinza');
 });

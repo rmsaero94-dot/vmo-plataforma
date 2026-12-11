@@ -22,7 +22,12 @@ export function AbaCustos({ base, projeto }: { base: Base; projeto: Projeto }) {
   const { usuario } = useSessao();
   const ind = useIndicadores(base);
   const gestor = pode.verDadosSensiveis(usuario);
-  const podeApontar = gestor || (usuario?.id === projeto.liderId && projeto.aprovacao === 'aprovado');
+  const lider = usuario?.id === projeto.liderId && projeto.aprovacao === 'aprovado';
+  // Suporte: pessoa do time (ex.: outro líder ajudando) aponta as próprias horas.
+  const doTime = !!usuario && projeto.aprovacao === 'aprovado' && projeto.equipe.some((m) => m.pessoaId === usuario.id);
+  const podeApontar = gestor || lider || doTime;
+  const podeLancarCusto = gestor || lider;
+  const editaLinha = (a: Apontamento) => gestor || lider || a.pessoaId === usuario?.id;
   const apontamentos = useMemo(() => (ind?.apontamentos ?? []).filter((a) => a.projetoId === projeto.id).sort((a, b) => b.data.localeCompare(a.data)), [ind, projeto.id]);
   const custos = useMemo(() => (ind?.custos ?? []).filter((c) => c.projetoId === projeto.id).sort((a, b) => b.data.localeCompare(a.data)), [ind, projeto.id]);
   const padraoHoras = horasPrevistas({ ...projeto, horasPrevistas: undefined }, base.portes.find((x) => x.id === projeto.porteId), base.pessoa(projeto.liderId));
@@ -43,8 +48,9 @@ export function AbaCustos({ base, projeto }: { base: Base; projeto: Projeto }) {
       xAxis: { type: 'category', data: meses.map(rotuloMes), ...eixo, splitLine: { show: false } },
       yAxis: { type: 'value', ...eixo },
       series: [
-        { type: 'bar', name: 'Apontadas', barMaxWidth: 18, itemStyle: { color: CORES.verde, borderRadius: [3, 3, 0, 0] }, data: porMes(apontamentos, (a: Apontamento) => a.horas) },
-        { type: 'line', name: 'Previstas', step: 'middle', showSymbol: false, lineStyle: { color: CORES.cinza, type: 'dashed', width: 2 }, itemStyle: { color: CORES.cinza }, data: meses.map((m) => Math.round((plano.get(m) ?? 0) * 10) / 10) },
+        { type: 'bar', name: 'Líder', stack: 'h', barMaxWidth: 18, itemStyle: { color: CORES.verde }, data: porMes(apontamentos.filter((a) => a.pessoaId === projeto.liderId), (a: Apontamento) => a.horas) },
+        { type: 'bar', name: 'Suporte', stack: 'h', barMaxWidth: 18, itemStyle: { color: CORES.lima, borderRadius: [3, 3, 0, 0] }, data: porMes(apontamentos.filter((a) => a.pessoaId !== projeto.liderId), (a: Apontamento) => a.horas) },
+        { type: 'line', name: 'Previstas (líder)', step: 'middle', showSymbol: false, lineStyle: { color: CORES.cinza, type: 'dashed', width: 2 }, itemStyle: { color: CORES.cinza }, data: meses.map((m) => Math.round((plano.get(m) ?? 0) * 10) / 10) },
       ],
     };
     const acumulado = porMes(custos, (c: CustoDireto) => c.valor).map((v, i) => (meses[i] <= hoje().slice(0, 7) ? (acH += v) : null));
@@ -77,7 +83,19 @@ export function AbaCustos({ base, projeto }: { base: Base; projeto: Projeto }) {
   };
   const novoApontamento = () =>
     usuario &&
-    salvar('apontamentos', { id: novoId(), projetoId: projeto.id, pessoaId: projeto.liderId ?? usuario.id, data: hoje(), horas: 0 } satisfies Apontamento, usuario.id, 'criar');
+    salvar('apontamentos', { id: novoId(), projetoId: projeto.id, pessoaId: gestor || lider ? (projeto.liderId ?? usuario.id) : usuario.id, data: hoje(), horas: 0 } satisfies Apontamento, usuario.id, 'criar');
+  // Quem não é do time e recebe horas de suporte entra no time do projeto.
+  const trocarPessoa = async (a: Apontamento, pessoaId: string) => {
+    if (!usuario) return;
+    await gravarA(a, { pessoaId });
+    if (pessoaId !== projeto.liderId && !projeto.equipe.some((m) => m.pessoaId === pessoaId)) {
+      await atualizarProjeto({ ...projeto, equipe: [...projeto.equipe, { id: novoId(), pessoaId, papel: 'Suporte' }] }, usuario);
+      avisar(`${base.pessoa(pessoaId)?.nome ?? 'Pessoa'} entrou no time do projeto como suporte`);
+    }
+  };
+  const idsTime = new Set(projeto.equipe.map((m) => m.pessoaId).filter(Boolean));
+  const opcoesPessoa = [...pessoas].sort((a, b) => Number(b.id === projeto.liderId) - Number(a.id === projeto.liderId) || Number(idsTime.has(b.id)) - Number(idsTime.has(a.id)) || a.nome.localeCompare(b.nome));
+  const rotuloPessoa = (id: string) => (id === projeto.liderId ? 'líder' : idsTime.has(id) ? 'time' : 'entra no time');
   const novoCusto = () =>
     usuario && salvar('custos', { id: novoId(), projetoId: projeto.id, data: hoje(), descricao: '', valor: 0, categoriaId: categorias[0]?.id } satisfies CustoDireto, usuario.id, 'criar');
   const gravarA = (a: Apontamento, m: Partial<Apontamento>) => usuario && salvar('apontamentos', { ...a, ...m }, usuario.id);
@@ -86,13 +104,14 @@ export function AbaCustos({ base, projeto }: { base: Base; projeto: Projeto }) {
 
   return (
     <div style={{ display: 'grid', gap: 16 }}>
-      <div className={`grade ${gestor ? 'c5' : 'c4'}`}>
+      <div className={`grade ${gestor ? 'c6' : 'c5'}`}>
         <KpiCard rotulo="Aderência a custo" valor={<span style={{ display: 'flex', alignItems: 'center', gap: 8 }}><Farol valor={r.farol} />{r.desvio === undefined ? 'Sem dados' : `${r.desvio > 0 ? '+' : ''}${Math.round(r.desvio * 100)} p.p.`}</span>} nota={`Consumo x prazo decorrido (${pct(r.prazo)})`} estado={estado} />
         <KpiCard rotulo="Horas do líder" valor={h(r.horasApontadas)} nota={`de ${h(r.horasPrevistas)} previstas`} barra={r.horasPrevistas ? r.horasApontadas / r.horasPrevistas : undefined} />
+        <KpiCard rotulo="Horas de suporte" valor={h(r.horasSuporte)} nota="Outras pessoas do time" />
         <KpiCard rotulo="Custo direto" valor={moedaCurta(r.diretoRealizado)} nota={r.diretoOrcado ? `de ${moedaCurta(r.diretoOrcado)} orçados` : 'Sem orçamento'} barra={r.diretoOrcado ? r.diretoRealizado / r.diretoOrcado : undefined} />
         {gestor ? (
           <>
-            <KpiCard rotulo="Custo HH" valor={moedaCurta(r.hhRealizado)} nota={`de ${moedaCurta(r.hhPrevisto)} previstos · só gestor`} barra={r.hhPrevisto ? r.hhRealizado / r.hhPrevisto : undefined} />
+            <KpiCard rotulo="Custo HH" valor={moedaCurta(r.hhRealizado)} nota={`líder ${moedaCurta(r.hhLider)} · suporte ${moedaCurta(r.hhSuporte)} · só gestor`} barra={r.hhPrevisto ? r.hhRealizado / r.hhPrevisto : undefined} />
             <KpiCard rotulo="Custo total" valor={moedaCurta(r.hhRealizado + r.diretoRealizado)} nota={`Previsto ${moedaCurta(r.hhPrevisto + r.diretoOrcado)} · só gestor`} />
           </>
         ) : (
@@ -166,7 +185,8 @@ export function AbaCustos({ base, projeto }: { base: Base; projeto: Projeto }) {
             <thead>
               <tr>
                 <th>Data</th>
-                {gestor && <th>Pessoa</th>}
+                <th>Pessoa</th>
+                <th>Papel</th>
                 <th className="direita">Horas</th>
                 <th>O que foi feito</th>
                 <th />
@@ -176,24 +196,25 @@ export function AbaCustos({ base, projeto }: { base: Base; projeto: Projeto }) {
               {apontamentos.map((a) => (
                 <tr key={a.id}>
                   <td style={{ width: 140 }}>
-                    <input type="date" value={a.data} disabled={!podeApontar} onChange={(e) => e.target.value && gravarA(a, { data: e.target.value })} />
+                    <input type="date" value={a.data} disabled={!editaLinha(a)} onChange={(e) => e.target.value && gravarA(a, { data: e.target.value })} />
                   </td>
-                  {gestor && (
-                    <td style={{ width: 160 }}>
-                      <select value={a.pessoaId} onChange={(e) => gravarA(a, { pessoaId: e.target.value })}>
-                        {pessoas.map((p) => (
-                          <option key={p.id} value={p.id}>
-                            {p.nome}
-                          </option>
-                        ))}
-                      </select>
-                    </td>
-                  )}
+                  <td style={{ width: 190 }}>
+                    <select value={a.pessoaId} aria-label="Pessoa do apontamento" disabled={!(gestor || lider)} onChange={(e) => trocarPessoa(a, e.target.value)}>
+                      {opcoesPessoa.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.nome} · {rotuloPessoa(p.id)}
+                        </option>
+                      ))}
+                    </select>
+                  </td>
+                  <td style={{ width: 80 }}>
+                    <span className={`tag ${a.pessoaId === projeto.liderId ? 'escura' : ''}`}>{a.pessoaId === projeto.liderId ? 'Líder' : 'Suporte'}</span>
+                  </td>
                   <td style={{ width: 80 }}>
                     <input
                       key={a.horas}
                       defaultValue={a.horas || ''}
-                      disabled={!podeApontar}
+                      disabled={!editaLinha(a)}
                       inputMode="decimal"
                       aria-label="Horas apontadas"
                       style={{ textAlign: 'right' }}
@@ -204,10 +225,10 @@ export function AbaCustos({ base, projeto }: { base: Base; projeto: Projeto }) {
                     />
                   </td>
                   <td>
-                    <input defaultValue={a.descricao ?? ''} disabled={!podeApontar} placeholder="Ex.: workshop de causas" onBlur={(e) => e.target.value !== (a.descricao ?? '') && gravarA(a, { descricao: e.target.value || undefined })} />
+                    <input defaultValue={a.descricao ?? ''} disabled={!editaLinha(a)} placeholder="Ex.: workshop de causas" onBlur={(e) => e.target.value !== (a.descricao ?? '') && gravarA(a, { descricao: e.target.value || undefined })} />
                   </td>
                   <td style={{ width: 44 }}>
-                    {podeApontar && (
+                    {editaLinha(a) && (
                       <button className="btn so-icone" aria-label="Excluir apontamento" onClick={() => usuario && excluir('apontamentos', a.id, usuario.id)}>
                         <Trash2 size={15} strokeWidth={1.6} />
                       </button>
@@ -217,7 +238,7 @@ export function AbaCustos({ base, projeto }: { base: Base; projeto: Projeto }) {
               ))}
               {!apontamentos.length && (
                 <tr>
-                  <td colSpan={5} className="vazio">
+                  <td colSpan={6} className="vazio">
                     Nenhuma hora apontada.
                   </td>
                 </tr>
@@ -229,7 +250,7 @@ export function AbaCustos({ base, projeto }: { base: Base; projeto: Projeto }) {
         <div className="card tabela-wrap">
           <div className="card-topo">
             <h2>Custos diretos</h2>
-            {podeApontar && (
+            {podeLancarCusto && (
               <button className="btn peq" style={{ marginLeft: 'auto' }} onClick={novoCusto}>
                 <Plus size={14} /> Lançar custo
               </button>
@@ -249,10 +270,10 @@ export function AbaCustos({ base, projeto }: { base: Base; projeto: Projeto }) {
               {custos.map((c) => (
                 <tr key={c.id}>
                   <td style={{ width: 140 }}>
-                    <input type="date" value={c.data} disabled={!podeApontar} onChange={(e) => e.target.value && gravarC(c, { data: e.target.value })} />
+                    <input type="date" value={c.data} disabled={!podeLancarCusto} onChange={(e) => e.target.value && gravarC(c, { data: e.target.value })} />
                   </td>
                   <td style={{ width: 150 }}>
-                    <select value={c.categoriaId ?? ''} disabled={!podeApontar} onChange={(e) => gravarC(c, { categoriaId: e.target.value || undefined })}>
+                    <select value={c.categoriaId ?? ''} disabled={!podeLancarCusto} onChange={(e) => gravarC(c, { categoriaId: e.target.value || undefined })}>
                       <option value="">—</option>
                       {categorias.map((k) => (
                         <option key={k.id} value={k.id}>
@@ -262,13 +283,13 @@ export function AbaCustos({ base, projeto }: { base: Base; projeto: Projeto }) {
                     </select>
                   </td>
                   <td>
-                    <input defaultValue={c.descricao} disabled={!podeApontar} placeholder="Ex.: calibração de medidores (fornecedor)" onBlur={(e) => e.target.value !== c.descricao && gravarC(c, { descricao: e.target.value })} />
+                    <input defaultValue={c.descricao} disabled={!podeLancarCusto} placeholder="Ex.: calibração de medidores (fornecedor)" onBlur={(e) => e.target.value !== c.descricao && gravarC(c, { descricao: e.target.value })} />
                   </td>
                   <td style={{ width: 120 }}>
                     <input
                       key={c.valor}
                       defaultValue={c.valor ? c.valor.toLocaleString('pt-BR') : ''}
-                      disabled={!podeApontar}
+                      disabled={!podeLancarCusto}
                       inputMode="decimal"
                       aria-label="Valor do custo"
                       style={{ textAlign: 'right' }}
@@ -279,7 +300,7 @@ export function AbaCustos({ base, projeto }: { base: Base; projeto: Projeto }) {
                     />
                   </td>
                   <td style={{ width: 44 }}>
-                    {podeApontar && (
+                    {podeLancarCusto && (
                       <button className="btn so-icone" aria-label="Excluir custo" onClick={() => usuario && excluir('custos', c.id, usuario.id)}>
                         <Trash2 size={15} strokeWidth={1.6} />
                       </button>
