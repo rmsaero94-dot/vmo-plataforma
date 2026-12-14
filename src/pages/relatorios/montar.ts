@@ -310,7 +310,7 @@ export function relatorioProjeto(c: Ctx, p: Projeto, registros: Registro[]): Rel
       ['Avanço real / previsto', x.tarefasTotal ? `${pct(x.avancoReal)} / ${pct(x.avancoPrevisto)}` : '—'],
       ['Entregáveis prontos', fracao(x.entregaveisProntos, x.entregaveisTotal)],
       ['Tarefas atrasadas', String(x.tarefasAtrasadas)],
-      ['Riscos e issues abertos', String(pontos.length)],
+      ['Riscos e problemas abertos', String(pontos.length)],
       ['Custo', FAROL[k.farol]],
       ['Benefício realizado / meta', `${moedaCurta(x.beneficioRealizado)} / ${moedaCurta(x.beneficioMeta)}`],
     ],
@@ -357,7 +357,7 @@ export function relatorioProjeto(c: Ctx, p: Projeto, registros: Registro[]): Rel
       },
       {
         nome: 'Riscos',
-        titulo: 'Riscos, issues e decisões em aberto',
+        titulo: 'Riscos, problemas e decisões em aberto',
         colunas: [{ titulo: 'Tipo', largura: 14 }, { titulo: 'Descrição', largura: 44 }, { titulo: 'Criticidade', largura: 11 }, { titulo: 'Dono', largura: 18 }, { titulo: 'Prazo', tipo: 'data' }, { titulo: 'Resposta', largura: 40 }, { titulo: 'Comitê', largura: 10 }],
         linhas: pontos.map((q) => [TIPO_PONTO[q.tipo], q.titulo, TAG_CRITICIDADE[criticidade(q, ref)][0], nomePessoa(base.pessoas, q.donoId), q.prazo, q.resposta, q.escalonar ? 'Sim' : '']),
         vazio: 'Nenhum risco, issue ou decisão em aberto.',

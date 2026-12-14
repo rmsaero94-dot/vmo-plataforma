@@ -144,7 +144,7 @@ export function AbaPainel({ base, projeto }: { base: Base; projeto: Projeto }) {
         </div>
         <div className="card tabela-wrap clicavel" onClick={() => navigate(`/projeto/${projeto.id}?aba=status`)}>
           <div className="card-topo">
-            <h2>Riscos, issues e decisões abertos</h2>
+            <h2>Riscos, problemas e decisões abertos</h2>
             <span className="fraco" style={{ marginLeft: 'auto', fontSize: 13 }}>
               {pontos.length} aberto(s){pontos.some((x) => x.escalonar) ? ' · escalonado ao Comitê' : ''}
             </span>

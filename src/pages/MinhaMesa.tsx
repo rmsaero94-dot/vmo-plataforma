@@ -28,13 +28,6 @@ export function MinhaMesa() {
     (ep) => ep.situacao === 'aguardando_aprovacao' && (gestor || meus.some((p) => p.id === ep.projetoId)),
   );
 
-  const cartoes: [string, number][] = [
-    ['Projetos em execução', ativos.length],
-    ['Críticos', criticos.length],
-    ['Em atenção', atencao.length],
-    [gestor ? 'Aguardando sua aprovação' : 'Propostas em análise', propostas.length + (gestor ? gatesAguardando.length : 0)],
-  ];
-
   const tabela = (lista: Projeto[], vazio: string) => (
     <table className="tabela">
       <tbody>
@@ -69,6 +62,9 @@ export function MinhaMesa() {
     .map((id) => base.projetos.find((p) => p.id === id))
     .filter(Boolean) as Projeto[];
 
+  const decisao = [...propostas, ...(gestor ? comGate : [])];
+  const segunda = gestor ? [...criticos, ...atencao] : ativos;
+
   return (
     <>
       <div className="cabecalho">
@@ -76,21 +72,12 @@ export function MinhaMesa() {
           <h1>Minha mesa</h1>
         </div>
       </div>
-      <div className="grade c4" style={{ marginBottom: 20 }}>
-        {cartoes.map(([r, v]) => (
-          <div key={r} className="card card-corpo">
-            <div style={{ color: 'var(--grey)', fontSize: 13 }}>{r}</div>
-            <div className="num" style={{ fontSize: 28, fontWeight: 600, marginTop: 6 }}>
-              {v}
-            </div>
-          </div>
-        ))}
-      </div>
       {usuario.perfil !== 'sponsor' && (
         <div className="card" style={{ marginBottom: 20 }}>
           <div className="card-topo">
-            <h2>Pendências</h2>
-            <span className="fraco" style={{ marginLeft: 'auto', fontSize: 12 }}>{pend.length ? `${pend.length} item(ns)` : ''}</span>
+            <h2>
+              Pendências <Total n={pend.length} />
+            </h2>
           </div>
           <div className="sino-lista" style={{ maxHeight: 'none' }}>
             {pend.map((p) => (
@@ -106,20 +93,40 @@ export function MinhaMesa() {
           </div>
         </div>
       )}
-      <div className="grade c2">
+      {usuario.perfil === 'sponsor' ? (
         <div className="card">
           <div className="card-topo">
-            <h2>{gestor ? 'Pedem decisão' : 'Minhas propostas'}</h2>
+            <h2>
+              Projetos que patrocino <Total n={meus.length} />
+            </h2>
           </div>
-          {tabela([...propostas, ...(gestor ? comGate : [])], gestor ? 'Nada aguardando aprovação.' : 'Nenhuma proposta em análise.')}
+          {tabela(meus, 'Nenhum projeto patrocinado.')}
         </div>
-        <div className="card">
-          <div className="card-topo">
-            <h2>{gestor ? 'Críticos e em atenção' : usuario.perfil === 'sponsor' ? 'Projetos que patrocino' : 'Meus projetos'}</h2>
+      ) : (
+        <div className="grade c2">
+          <div className="card">
+            <div className="card-topo">
+              <h2>
+                {gestor ? 'Pedem decisão' : 'Minhas propostas'} <Total n={decisao.length} />
+              </h2>
+            </div>
+            {tabela(decisao, gestor ? 'Nada aguardando aprovação.' : 'Nenhuma proposta em análise.')}
           </div>
-          {tabela(gestor ? [...criticos, ...atencao] : ativos, gestor ? 'Nenhum projeto fora do prazo.' : 'Nenhum projeto em execução.')}
+          <div className="card">
+            <div className="card-topo">
+              <h2>
+                {gestor ? 'Críticos e em atenção' : 'Meus projetos'} <Total n={segunda.length} />
+              </h2>
+            </div>
+            {tabela(segunda, gestor ? 'Nenhum projeto fora do prazo.' : 'Nenhum projeto em execução.')}
+          </div>
         </div>
-      </div>
+      )}
     </>
   );
+}
+
+/** Total ao lado do título do quadro. */
+function Total({ n }: { n: number }) {
+  return <span className="total-titulo">{n}</span>;
 }

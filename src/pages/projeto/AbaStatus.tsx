@@ -143,7 +143,7 @@ function FormStatus({ status, onFechar }: { status: StatusSemanal; onFechar: () 
         </label>
         <label className="campo w12">
           <span>Pontos de atenção</span>
-          <textarea value={s.atencao ?? ''} onChange={(e) => set({ atencao: e.target.value })} placeholder="Opcional. Riscos e issues com dono e prazo vão na lista abaixo do status." />
+          <textarea value={s.atencao ?? ''} onChange={(e) => set({ atencao: e.target.value })} placeholder="Opcional. Riscos e problemas com dono e prazo vão na lista abaixo do status." />
         </label>
       </div>
     </Modal>
@@ -166,7 +166,7 @@ function Pontos({ base, ind, projeto, editor }: { base: Base; ind: Indicadores; 
   return (
     <div className="card tabela-wrap">
       <div className="card-topo">
-        <h2>Riscos, issues e decisões</h2>
+        <h2>Riscos, problemas e decisões</h2>
         <div className="segmentado" style={{ marginLeft: 8 }}>
           <button className={filtro === 'abertos' ? 'ativa' : ''} onClick={() => setFiltro('abertos')}>
             Abertos ({abertos(todos).length})
@@ -181,7 +181,7 @@ function Pontos({ base, ind, projeto, editor }: { base: Base; ind: Indicadores; 
               <Plus size={15} /> Decisão
             </button>
             <button className="btn" onClick={() => novo('issue')}>
-              <Plus size={15} /> Issue
+              <Plus size={15} /> Problema
             </button>
             <button className="btn prim" onClick={() => novo('risco')}>
               <Plus size={15} /> Risco
@@ -238,7 +238,7 @@ function Pontos({ base, ind, projeto, editor }: { base: Base; ind: Indicadores; 
           {!lista.length && (
             <tr>
               <td colSpan={8} className="vazio">
-                {filtro === 'abertos' ? 'Nenhum risco, issue ou decisão em aberto.' : 'Nada registrado.'}
+                {filtro === 'abertos' ? 'Nenhum risco, problema ou decisão em aberto.' : 'Nada registrado.'}
               </td>
             </tr>
           )}

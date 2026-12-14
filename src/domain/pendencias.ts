@@ -33,7 +33,7 @@ export interface DadosPendencias {
   diasStatus?: number;
 }
 
-const ROTULO_TIPO: Record<PontoAtencao['tipo'], string> = { risco: 'Risco', issue: 'Issue', decisao: 'Decisão' };
+const ROTULO_TIPO: Record<PontoAtencao['tipo'], string> = { risco: 'Risco', issue: 'Problema', decisao: 'Decisão' };
 
 const ORDEM: Record<Gravidade, number> = { alta: 0, media: 1, baixa: 2 };
 
@@ -73,7 +73,7 @@ export function pendencias(u: Pessoa | undefined, d: DadosPendencias, ref: ISODa
       if (d.statusSemanais && dias > (d.diasStatus ?? 7))
         lista.push({ id: `status-${p.id}`, projetoId: p.id, aba: 'status', gravidade: 'media', texto: `Registrar status semanal de ${p.codigo}`, detalhe: st.length ? `Último há ${dias} dias` : 'Nenhum status registrado' });
       if (u.perfil === 'lider' && semAtualizacao(p))
-        lista.push({ id: `inativo-${p.id}`, projetoId: p.id, aba: 'cronograma', gravidade: 'media', texto: `Atualizar ${p.codigo}: ${diasEntre(p.atualizadoEm.slice(0, 10), ref)} dias sem atualização`, detalhe: p.nome });
+        lista.push({ id: `inativo-${p.id}`, projetoId: p.id, aba: 'etapas', gravidade: 'media', texto: `Atualizar ${p.codigo}: ${diasEntre(p.atualizadoEm.slice(0, 10), ref)} dias sem atualização`, detalhe: p.nome });
       // KPI sem medição do mês anterior, dentro dos 12 meses de acompanhamento.
       const mesAnterior = somarMeses(`${ref.slice(0, 7)}-01`, -1).slice(0, 7);
       for (const k of d.kpis.filter((x) => x.projetoId === p.id)) {
@@ -89,7 +89,7 @@ export function pendencias(u: Pessoa | undefined, d: DadosPendencias, ref: ISODa
     const atrasadas = d.tarefas.filter((t) => ativos.has(t.projetoId) && t.responsavelId === u.id && emAtraso(t, ref));
     for (const projetoId of new Set(atrasadas.map((t) => t.projetoId))) {
       const ts = atrasadas.filter((t) => t.projetoId === projetoId);
-      lista.push({ id: `tar-${projetoId}`, projetoId, aba: 'cronograma', gravidade: 'media', texto: `${ts.length} tarefa(s) atrasada(s) em ${codigo(projetoId)}`, detalhe: ts.slice(0, 3).map((t) => t.nome).join(', ') });
+      lista.push({ id: `tar-${projetoId}`, projetoId, aba: 'etapas', gravidade: 'media', texto: `${ts.length} tarefa(s) atrasada(s) em ${codigo(projetoId)}`, detalhe: ts.slice(0, 3).map((t) => t.nome).join(', ') });
     }
     for (const e of d.entregaveis.filter((x) => ativos.has(x.projetoId) && x.responsavelId === u.id && (x.situacao === 'pendente' || x.situacao === 'em_elaboracao'))) {
       const prazo = e.prazo ?? d.etapasProjeto.find((ep) => ep.projetoId === e.projetoId && ep.etapaId === e.etapaId)?.fimPlanejado;

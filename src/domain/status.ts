@@ -4,7 +4,7 @@ import { diasEntre } from './rules.ts';
 
 export type Criticidade = 'alta' | 'media' | 'baixa';
 
-export const TIPO_PONTO: Record<TipoPonto, string> = { risco: 'Risco', issue: 'Issue', decisao: 'Decisão pendente' };
+export const TIPO_PONTO: Record<TipoPonto, string> = { risco: 'Risco', issue: 'Problema', decisao: 'Decisão pendente' };
 export const SITUACAO_PONTO: Record<SituacaoPonto, string> = { aberto: 'Aberto', tratando: 'Em tratamento', fechado: 'Fechado' };
 /** Rótulo e classe da etiqueta na tela. */
 export const TAG_CRITICIDADE: Record<Criticidade, [string, string]> = { alta: ['Alta', 'erro'], media: ['Média', 'alerta'], baixa: ['Baixa', ''] };

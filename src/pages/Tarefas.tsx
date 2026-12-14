@@ -94,7 +94,7 @@ export function Tarefas() {
                     const p = projetos.get(t.projetoId)!;
                     return (
                       <article key={t.id} className="cartao-tarefa">
-                        <Link to={`/projeto/${p.id}?aba=cronograma`} className="cartao-projeto" title={p.nome}>
+                        <Link to={`/projeto/${p.id}?aba=etapas`} className="cartao-projeto" title={p.nome}>
                           {p.codigo}
                         </Link>
                         <div className="cartao-nome">{t.marco ? `◆ ${t.nome}` : t.nome}</div>

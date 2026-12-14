@@ -41,7 +41,7 @@ export function diasEntre(a: ISODate, b: ISODate): number {
 
 export function formatarData(s?: ISODate): string {
   if (!s) return '';
-  const [y, m, d] = s.split('-');
+  const [y, m, d] = s.slice(0, 10).split('-');
   return `${d}/${m}/${y}`;
 }
 

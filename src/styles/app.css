@@ -695,7 +695,7 @@ tr.apagada td { opacity: 0.55; }
 .cartao-datas { font-size: 12px; color: var(--grey); }
 .cartao-acoes { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 2px; }
 @media (max-width: 760px) { .quadro-linha { grid-template-columns: 1fr; } .quadro-cab { display: none; } }
-.tabela.cronograma .c-num { width: 44px; }
+.tabela.cronograma .c-num { width: 52px; }
 .tabela.cronograma .c-desvio { width: 64px; }
 .texto-ruim { color: var(--bad-txt); font-weight: 600; }
 .texto-bom { color: var(--ok-txt); font-weight: 600; }
@@ -723,3 +723,6 @@ tr.apagada td { opacity: 0.55; }
 }
 @page ata { size: A4 portrait; margin: 14mm; }
 @media print { body.imprimir-folha .folha-avulsa { page: ata; } }
+.total-titulo { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 22px; padding: 0 7px; margin-left: 8px; border-radius: 11px; background: var(--superficie-2); color: var(--ink); font-size: 12px; font-weight: 600; vertical-align: middle; font-variant-numeric: tabular-nums; }
+.tarefas-etapa { margin-top: 14px; }
+.tarefas-etapa .tabela.cronograma { min-width: 0; }

@@ -468,16 +468,7 @@ async function montar() {
         tarefasP.push(t);
         anterior = t.id;
       });
-      {
-        const marco: Tarefa = {
-          id: gerarId(), projetoId: p.id, nome: `Gate ${et.codigo} · ${et.nome}`, inicio: fimEp, fim: fimEp, progresso: 0, situacao: 'a_fazer', marco: true, etapaId: ep.etapaId,
-          ordem: ++ordem, responsavelId: lider, predecessoras: anterior ? [anterior] : [], baseInicio: fimEp, baseFim: fimEp,
-        };
-        if (ep.fimReal) Object.assign(marco, { inicioReal: ep.fimReal, fimReal: ep.fimReal, situacao: 'concluida', progresso: 100, concluidaEm: ep.fimReal });
-        else if (atraso) marco.inicio = marco.fim = somarDias(fimEp, atraso);
-        tarefasP.push(marco);
-        anterior = marco.id;
-      }
+      // Sem tarefa-marco de gate: a própria etapa já aparece como linha no Gantt.
     }
     // Uma tarefa de ata no Fluxo/Vetor (encaminhamento) para o quadro.
     tarefas.push(...tarefasP);

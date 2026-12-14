@@ -158,16 +158,19 @@ export function Carteira({ base, ind, projetos, programa }: { base: Base; ind: I
         </div>
       )}
 
-      <div className="grade c3">
+      <div className={`grade ${programa ? 'c3' : 'c2'}`}>
         <Painel titulo="Benefício financeiro">
           {graficos.temBeneficio ? <Grafico opcao={graficos.beneficio} altura={250} /> : <div className="vazio" style={{ height: 250, display: 'grid', placeItems: 'center' }}>Ainda sem lançamentos de KPIs financeiros.</div>}
         </Painel>
         <Painel titulo="Projetos por objetivo estratégico">
           <Grafico opcao={graficos.porObjetivo} altura={250} />
         </Painel>
-        <Painel titulo={`Etapa atual · ${graficos.progEtapas?.nome ?? ''}`}>
-          <Grafico opcao={graficos.porEtapa} altura={250} />
-        </Painel>
+        {/* No executivo da carteira não há gráfico de etapa; no painel de um programa, mostra a etapa atual dos projetos dele. */}
+        {programa && (
+          <Painel titulo={`Etapa atual · ${programa.nome}`}>
+            <Grafico opcao={graficos.porEtapa} altura={250} />
+          </Painel>
+        )}
       </div>
 
       <div className="grade c2">

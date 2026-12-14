@@ -1,3 +1,4 @@
+import { useSessao } from '../../session/sessao';
 import { Fragment, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Search } from 'lucide-react';
@@ -25,12 +26,16 @@ interface Props {
   agrupar?: boolean;
 }
 
+const MEUS = '__meus';
+
 export function ListaProjetos({ base, programaId, agrupar = true }: Props) {
   const navigate = useNavigate();
   const ind = useIndicadores(base);
   const [filtro, setFiltro] = useState<Filtro>('ativo');
   const [busca, setBusca] = useState('');
-  const [liderId, setLiderId] = useState('');
+  const { usuario } = useSessao();
+  // Abre nos projetos da própria pessoa (líder, time ou sponsor); "Todos os líderes" mostra a carteira inteira.
+  const [liderId, setLiderId] = useState(MEUS);
   const [visao, setVisao] = useState<'lista' | 'gantt'>('lista');
 
   const { raizes, filhos } = useMemo(() => {
@@ -38,14 +43,15 @@ export function ListaProjetos({ base, programaId, agrupar = true }: Props) {
     const passa = (p: Projeto) =>
       (!programaId || p.programaId === programaId) &&
       (filtro === 'todos' || base.categoria(p) === filtro) &&
-      (!liderId || p.liderId === liderId) &&
+      (!liderId ||
+        (liderId === MEUS ? !!usuario && (p.liderId === usuario.id || p.sponsorId === usuario.id || p.equipe.some((m) => m.pessoaId === usuario.id)) : p.liderId === liderId)) &&
       (!termo || `${p.codigo} ${p.nome}`.toLowerCase().includes(termo));
     const visiveis = base.projetos.filter((p) => p.aprovacao === 'aprovado' && passa(p));
     const ids = new Set(visiveis.map((p) => p.id));
     const filhos = new Map<string, Projeto[]>();
     visiveis.filter((p) => p.paiId && ids.has(p.paiId)).forEach((p) => filhos.set(p.paiId!, [...(filhos.get(p.paiId!) ?? []), p]));
     return { raizes: visiveis.filter((p) => !p.paiId || !ids.has(p.paiId)), filhos };
-  }, [base, programaId, filtro, busca, liderId]);
+  }, [base, programaId, filtro, busca, liderId, usuario]);
 
   const grupos = agrupar
     ? [...base.programas.map((g) => ({ id: g.id, nome: g.nome, itens: raizes.filter((p) => p.programaId === g.id) })), { id: '', nome: 'Sem programa', itens: raizes.filter((p) => !p.programaId) }]
@@ -90,12 +96,11 @@ export function ListaProjetos({ base, programaId, agrupar = true }: Props) {
       texto: `${p.codigo} ${p.nome}`,
       inicio: p.inicioPlanejado,
       fim: p.fimPlanejado,
-      paiId: p.paiId ?? (agrupar ? `g-${g.id}` : undefined),
+      paiId: p.paiId,
       classe: classe(p),
     }));
-    if (!agrupar) return barras;
-    const datas = todos.flatMap((p) => [p.inicioPlanejado, p.fimPlanejado]).filter(Boolean).sort() as string[];
-    return [{ id: `g-${g.id}`, texto: g.nome, inicio: datas[0], fim: datas[datas.length - 1], tipo: 'summary' as const }, ...barras];
+    // Sem linha de resumo do programa: a cor da barra já identifica o programa.
+    return barras;
   });
 
   const total = raizes.length + [...filhos.values()].reduce((a, l) => a + l.length, 0);
@@ -115,6 +120,7 @@ export function ListaProjetos({ base, programaId, agrupar = true }: Props) {
           <input placeholder="Buscar código ou nome" value={busca} onChange={(e) => setBusca(e.target.value)} style={{ paddingLeft: 30, width: 240 }} />
         </label>
         <select value={liderId} onChange={(e) => setLiderId(e.target.value)} aria-label="Líder">
+          <option value={MEUS}>Meus projetos</option>
           <option value="">Todos os líderes</option>
           {lideres.map((p) => (
             <option key={p.id} value={p.id}>

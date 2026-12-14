@@ -27,15 +27,22 @@ interface Filtros {
 }
 const SEM_FILTRO: Filtros = { texto: '', etapa: '', responsavel: '', status: '', campoData: 'inicio', de: '', ate: '' };
 
-export function AbaCronograma({ base, projeto, podeEditar }: { base: Base; projeto: Projeto; podeEditar: boolean }) {
+/**
+ * Cronograma do projeto. Na aba Cronograma é só consulta (lista com filtros, Gantt, baseline e Excel);
+ * com `etapaId`, vira o quadro de lançamento das tarefas daquela etapa (aba Etapas e entregáveis).
+ */
+export function AbaCronograma({ base, projeto, podeEditar, etapaId }: { base: Base; projeto: Projeto; podeEditar: boolean; etapaId?: string }) {
   const { usuario } = useSessao();
+  const embutido = !!etapaId;
+  // Tarefas só são lançadas e editadas dentro da etapa.
+  const editaTarefas = embutido && podeEditar;
   const todas = useTabela<Tarefa>('tarefas');
   const [visao, setVisao] = useState<'tabela' | 'gantt'>('tabela');
   const [filtros, setFiltros] = useState<Filtros>(SEM_FILTRO);
   const [detalhe, setDetalhe] = useState<string>();
   const [baselineModal, setBaselineModal] = useState(false);
   const [justificativa, setJustificativa] = useState('');
-  const [verBaseline, setVerBaseline] = useState(true);
+  const [verBaseline, setVerBaseline] = useState(false);
   const filtrar = (m: Partial<Filtros>) => setFiltros((f) => ({ ...f, ...m }));
   const etapas = base.etapasDe(projeto);
   const ordemEtapa = new Map(etapas.map((e, i) => [e.etapaId, i]));
@@ -56,6 +63,7 @@ export function AbaCronograma({ base, projeto, podeEditar }: { base: Base; proje
   const texto = filtros.texto.trim().toLowerCase();
   const visiveis = tarefas.filter(
     (t) =>
+      (!etapaId || t.etapaId === etapaId) &&
       (!texto || t.nome.toLowerCase().includes(texto)) &&
       (!filtros.etapa || (filtros.etapa === '-' ? !t.etapaId : t.etapaId === filtros.etapa)) &&
       (!filtros.responsavel || (filtros.responsavel === '-' ? !t.responsavelId : t.responsavelId === filtros.responsavel)) &&
@@ -71,13 +79,14 @@ export function AbaCronograma({ base, projeto, podeEditar }: { base: Base; proje
 
   const adicionar = () => {
     if (!usuario) return;
-    const inicio = projeto.inicioPlanejado && projeto.inicioPlanejado > hj ? projeto.inicioPlanejado : hj;
-    const etapaAtual = etapas.find((e) => e.etapaId === projeto.etapaAtualId);
+    const etapaAlvo = etapas.find((e) => e.etapaId === (etapaId ?? projeto.etapaAtualId));
+    const ref = etapaAlvo?.inicioPlanejado ?? projeto.inicioPlanejado;
+    const inicio = ref && ref > hj ? ref : hj;
     salvar(
       'tarefas',
       {
         id: novoId(), projetoId: projeto.id, nome: 'Nova tarefa', inicio, fim: somarDias(inicio, 7), progresso: 0,
-        responsavelId: projeto.liderId, situacao: 'a_fazer', marco: false, etapaId: etapaAtual?.etapaId,
+        responsavelId: projeto.liderId, situacao: 'a_fazer', marco: false, etapaId: etapaAlvo?.etapaId,
         ordem: (tarefas.at(-1)?.ordem ?? 0) + 1,
       } satisfies Tarefa,
       usuario.id,
@@ -125,6 +134,18 @@ export function AbaCronograma({ base, projeto, podeEditar }: { base: Base; proje
 
   return (
     <>
+      {embutido ? (
+        <div className="card-topo">
+          <h2>
+            Tarefas da etapa <span className="total-titulo">{visiveis.length}</span>
+          </h2>
+          {editaTarefas && (
+            <button className="btn prim peq" style={{ marginLeft: 'auto' }} onClick={adicionar}>
+              <Plus size={14} /> Nova tarefa
+            </button>
+          )}
+        </div>
+      ) : (
       <div className="filtros" style={{ marginBottom: 14 }}>
         <div className="segmentado">
           <button className={visao === 'tabela' ? 'ativa' : ''} onClick={() => setVisao('tabela')}>
@@ -164,19 +185,18 @@ export function AbaCronograma({ base, projeto, podeEditar }: { base: Base; proje
               <Lock size={15} /> {temBaseline ? 'Nova baseline' : 'Congelar baseline'}
             </button>
           )}
-          <ExcelCronograma base={base} projeto={projeto} tarefas={tarefas} podeEditar={podeEditar} />
-          {podeEditar && visao === 'tabela' && (
-            <button className="btn prim" onClick={adicionar}>
-              <Plus size={15} /> Nova tarefa
-            </button>
-          )}
+          <ExcelCronograma base={base} projeto={projeto} tarefas={tarefas} podeEditar={false} />
         </span>
       </div>
+      )}
 
-      {visao === 'gantt' ? (
+      {!embutido && !visiveis.length && !filtrando && (
+        <div className="aviso info" style={{ marginBottom: 12 }}>As tarefas são lançadas na aba Etapas e entregáveis, dentro de cada etapa.</div>
+      )}
+      {visao === 'gantt' && !embutido ? (
         <Gantt linhas={linhasGantt} altura={520} ligacoes={ligacoes} baseline={temBaseline && verBaseline} />
       ) : (
-        <div className="card tabela-wrap">
+        <div className={embutido ? 'tabela-wrap' : 'card tabela-wrap'}>
           <table className="tabela cronograma">
             <thead>
               <tr>
@@ -191,6 +211,7 @@ export function AbaCronograma({ base, projeto, podeEditar }: { base: Base; proje
                 <th className="c-desvio" title="Desvio do fim contra a baseline, em dias">Desvio</th>
                 <th className="c-acoes" />
               </tr>
+              {!embutido && (
               <tr className="linha-filtros">
                 <th />
                 <th>
@@ -239,6 +260,7 @@ export function AbaCronograma({ base, projeto, podeEditar }: { base: Base; proje
                   )}
                 </th>
               </tr>
+              )}
             </thead>
             <tbody>
               {visiveis.map((t, i) => {
@@ -250,7 +272,7 @@ export function AbaCronograma({ base, projeto, podeEditar }: { base: Base; proje
                 const tardio = (real?: string, plan?: string) => (real && plan && real > plan ? 'tardio' : undefined);
                 return (
                   <Fragment key={t.id}>
-                    {novoGrupo && (
+                    {novoGrupo && !embutido && (
                       <tr className="grupo">
                         <td colSpan={10}>{ep ? `${ep.etapa.codigo} · ${ep.etapa.nome} · gate ${formatarData(ep.fimPlanejado)}` : 'Sem etapa'}</td>
                       </tr>
@@ -265,10 +287,10 @@ export function AbaCronograma({ base, projeto, podeEditar }: { base: Base; proje
                         )}
                       </td>
                       <td>
-                        <input defaultValue={t.nome} key={t.nome} disabled={!podeEditar} onBlur={(e) => e.target.value.trim() !== t.nome && gravar(t, { nome: e.target.value.trim() || t.nome })} />
+                        <input defaultValue={t.nome} key={t.nome} disabled={!editaTarefas} onBlur={(e) => e.target.value.trim() !== t.nome && gravar(t, { nome: e.target.value.trim() || t.nome })} />
                       </td>
                       <td>
-                        <select value={t.responsavelId ?? ''} disabled={!podeEditar} onChange={(e) => gravar(t, { responsavelId: e.target.value || undefined })}>
+                        <select value={t.responsavelId ?? ''} disabled={!editaTarefas} onChange={(e) => gravar(t, { responsavelId: e.target.value || undefined })}>
                           <option value="">—</option>
                           {pessoas.map((p) => (
                             <option key={p.id} value={p.id}>
@@ -278,17 +300,17 @@ export function AbaCronograma({ base, projeto, podeEditar }: { base: Base; proje
                         </select>
                       </td>
                       <td>
-                        <input type="date" value={t.inicio} disabled={!podeEditar} onChange={(e) => e.target.value && gravar(t, { inicio: e.target.value })} />
+                        <input type="date" value={t.inicio} disabled={!editaTarefas} onChange={(e) => e.target.value && gravar(t, { inicio: e.target.value })} />
                       </td>
                       <td>
-                        <input type="date" value={t.fim} disabled={!podeEditar} onChange={(e) => e.target.value && gravar(t, { fim: e.target.value })} />
+                        <input type="date" value={t.fim} disabled={!editaTarefas} onChange={(e) => e.target.value && gravar(t, { fim: e.target.value })} />
                       </td>
                       <td>
                         <input
                           type="date"
                           className={tardio(t.inicioReal, t.inicio)}
                           value={t.inicioReal ?? ''}
-                          disabled={!podeEditar || cancelada}
+                          disabled={!editaTarefas || cancelada}
                           aria-label="Início real"
                           onChange={(e) => gravar(t, { inicioReal: e.target.value || undefined })}
                         />
@@ -298,7 +320,7 @@ export function AbaCronograma({ base, projeto, podeEditar }: { base: Base; proje
                           type="date"
                           className={tardio(fimReal, t.fim)}
                           value={fimReal ?? ''}
-                          disabled={!podeEditar || cancelada}
+                          disabled={!editaTarefas || cancelada}
                           aria-label="Fim real"
                           onChange={(e) => {
                             const v = e.target.value || undefined;
@@ -321,7 +343,7 @@ export function AbaCronograma({ base, projeto, podeEditar }: { base: Base; proje
                         <button className="btn so-icone" title="Detalhes: etapa, marco, predecessoras, baseline" aria-label="Detalhes da tarefa" onClick={() => setDetalhe(t.id)}>
                           <MoreHorizontal size={15} strokeWidth={1.6} />
                         </button>
-                        {podeEditar && (
+                        {editaTarefas && (
                           <>
                             <button
                               className="btn so-icone"
@@ -344,7 +366,7 @@ export function AbaCronograma({ base, projeto, podeEditar }: { base: Base; proje
               {!visiveis.length && (
                 <tr>
                   <td colSpan={10} className="vazio">
-                    {filtrando ? 'Nenhuma tarefa com esses filtros.' : <>Sem tarefas. {podeEditar && 'Use “Nova tarefa” ou importe o modelo Excel.'}</>}
+                    {filtrando ? 'Nenhuma tarefa com esses filtros.' : embutido ? <>Nenhuma tarefa nesta etapa.{editaTarefas && ' Use “Nova tarefa”.'}</> : 'Sem tarefas.'}
                   </td>
                 </tr>
               )}
@@ -359,7 +381,7 @@ export function AbaCronograma({ base, projeto, podeEditar }: { base: Base; proje
           tarefas={tarefas}
           etapas={etapas.map((e) => ({ id: e.etapaId, rotulo: `${e.etapa.codigo} · ${e.etapa.nome}` }))}
           numero={numero}
-          podeEditar={podeEditar}
+          podeEditar={editaTarefas}
           onGravar={(m) => gravar(tarefaDetalhe, m)}
           onFechar={() => setDetalhe(undefined)}
         />

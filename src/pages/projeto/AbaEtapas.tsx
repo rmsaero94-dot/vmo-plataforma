@@ -7,7 +7,8 @@ import { tipoDocumentoSugerido } from '../../data/geradores';
 import { baixarArquivo, novoId, salvar, useTabela } from '../../data/store';
 import { pode } from '../../domain/permissoes';
 import { previsaoEtapa } from '../../domain/indicadores';
-import { ROTULO_STATUS_TAREFA, statusTarefa, TAG_STATUS_TAREFA } from '../../domain/tarefas';
+import { AbaCronograma } from './AbaCronograma';
+import { ExcelCronograma } from './ExcelCronograma';
 import { formatarData, hoje, nomePessoa } from '../../domain/rules';
 import type { Entregavel, Etapa, EtapaProjeto, Projeto, Revisao, SituacaoEntregavel, SituacaoEtapa, Tarefa } from '../../domain/types';
 import { avisar, Modal } from '../../ui/componentes';
@@ -106,9 +107,12 @@ export function AbaEtapas({ base, projeto }: { base: Base; projeto: Projeto }) {
       </div>
 
       <div className="filtros" style={{ marginBottom: 12 }}>
-        <span className="fraco">Clique na etapa para ver entregáveis, revisões e tarefas.</span>
+        <span className="fraco">Clique na etapa para lançar tarefas e ver entregáveis e revisões.</span>
+        <span style={{ marginLeft: 'auto', display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <ExcelCronograma base={base} projeto={projeto} tarefas={tarefas} podeEditar={editor} />
+        </span>
         {gestor && nenhumaAprovada && (
-          <button className="btn" style={{ marginLeft: 'auto' }} onClick={() => regenerarEtapas(projeto).then(() => avisar('Datas recalculadas pela regra do porte'))}>
+          <button className="btn" onClick={() => regenerarEtapas(projeto).then(() => avisar('Datas recalculadas pela regra do porte'))}>
             Recalcular datas pela regra do porte
           </button>
         )}
@@ -219,7 +223,9 @@ export function AbaEtapas({ base, projeto }: { base: Base; projeto: Projeto }) {
                   </div>
                 )}
                 <Entregaveis base={base} projeto={projeto} ep={ep} itens={ents} revisoes={revisoes} podeEditar={editor} />
-                <TarefasDaEtapa base={base} tarefas={tarefas.filter((t) => t.etapaId === ep.etapaId)} />
+                <div className="card tarefas-etapa">
+                  <AbaCronograma base={base} projeto={projeto} podeEditar={editor} etapaId={ep.etapaId} />
+                </div>
               </div>
             )}
           </div>
@@ -505,59 +511,6 @@ export function Revisoes({
   );
 }
 
-function TarefasDaEtapa({ base, tarefas }: { base: Base; tarefas: Tarefa[] }) {
-  const hj = hoje();
-  const lista = [...tarefas].sort((a, b) => a.inicio.localeCompare(b.inicio));
-  return (
-    <div className="card tabela-wrap">
-      <div className="card-topo">
-        <h2>Tarefas da etapa</h2>
-        <span className="fraco" style={{ marginLeft: 'auto' }}>
-          Edite na aba Cronograma
-        </span>
-      </div>
-      <table className="tabela">
-        <thead>
-          <tr>
-            <th>Tarefa</th>
-            <th>Responsável</th>
-            <th>Início planejado</th>
-            <th>Fim planejado</th>
-            <th>Fim real</th>
-            <th>Status</th>
-          </tr>
-        </thead>
-        <tbody>
-          {lista.map((t) => {
-            const st = statusTarefa(t, hj);
-            return (
-              <tr key={t.id}>
-                <td>
-                  {t.marco && '◆ '}
-                  {t.nome}
-                </td>
-                <td>{nomePessoa(base.pessoas, t.responsavelId)}</td>
-                <td className="num">{formatarData(t.inicio)}</td>
-                <td className="num">{formatarData(t.fim)}</td>
-                <td className="num">{formatarData(t.fimReal ?? (t.situacao === 'concluida' ? t.concluidaEm : undefined))}</td>
-                <td>
-                  <span className={`tag ${TAG_STATUS_TAREFA[st]}`}>{ROTULO_STATUS_TAREFA[st]}</span>
-                </td>
-              </tr>
-            );
-          })}
-          {!lista.length && (
-            <tr>
-              <td colSpan={6} className="vazio">
-                Nenhuma tarefa ligada a esta etapa. No Cronograma, escolha a etapa de cada tarefa.
-              </td>
-            </tr>
-          )}
-        </tbody>
-      </table>
-    </div>
-  );
-}
 
 const DECISOES: [TipoDecisaoGate, string, string][] = [
   ['aprovar', 'Aprovar', 'Libera a próxima etapa. Entregáveis entregues passam a aprovados.'],
