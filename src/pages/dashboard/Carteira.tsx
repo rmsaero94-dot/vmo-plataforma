@@ -109,7 +109,7 @@ export function Carteira({ base, ind, projetos, programa }: { base: Base; ind: I
     };
 
     const porUnidade = unidadeSetor(base, t.aprovados);
-    const diretoria = porDiretoria(base, t.aprovados);
+    const diretoria = porDiretoria(base, t.aprovados.filter((p) => base.categoria(p) === 'ativo'));
     return { beneficio, temBeneficio, porObjetivo, porEtapa, porUnidade, diretoria, progEtapas, ano: meses[0].slice(0, 4) };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [base, ind, projetos, programa]);
@@ -183,7 +183,7 @@ export function Carteira({ base, ind, projetos, programa }: { base: Base; ind: I
       </div>
 
       <div className="grade">
-        <Painel titulo="Projetos por diretoria">
+        <Painel titulo="Projetos em execução por diretoria">
           <Grafico opcao={graficos.diretoria} altura={340} />
         </Painel>
       </div>
