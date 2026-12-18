@@ -16,6 +16,7 @@ import { Cadastros } from './pages/Cadastros';
 import { Dados } from './pages/Dados';
 import { Capacidade } from './pages/Capacidade';
 import { Relatorios } from './pages/relatorios/Relatorios';
+import { Usuarios } from './pages/Usuarios';
 
 // Hash router: funciona aberto de qualquer pasta ou servidor estático, sem configuração.
 const router = createHashRouter([
@@ -34,6 +35,7 @@ const router = createHashRouter([
       { path: 'tarefas', element: <Tarefas /> },
       { path: 'aprovacoes', element: <Aprovacoes /> },
       { path: 'capacidade', element: <Capacidade /> },
+      { path: 'usuarios', element: <Usuarios /> },
       { path: 'cadastros', element: <Cadastros /> },
       { path: 'dados', element: <Dados /> },
       { path: '*', element: <div className="vazio">Página não encontrada.</div> },

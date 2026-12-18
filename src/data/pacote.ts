@@ -77,7 +77,7 @@ export async function exportarPacote(ids: string[], autor: Pessoa): Promise<Paco
       formularios: await de('formularios'),
       formulariosHist: await de('formulariosHist'),
       // Sem valor de HH: dado restrito ao gestor.
-      pessoas: (await db.pessoas.toArray()).map(({ valorHora: _v, ...p }) => p),
+      pessoas: (await db.pessoas.toArray()).map(({ valorHora: _v, login: _l, senhaHash: _h, senhaSal: _s, trocarSenha: _t, ultimoAcesso: _u, ...p }) => p),
       lookups: await db.lookups.toArray(),
     },
   };

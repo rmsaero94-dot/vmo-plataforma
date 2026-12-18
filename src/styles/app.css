@@ -726,3 +726,23 @@ tr.apagada td { opacity: 0.55; }
 .total-titulo { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 22px; padding: 0 7px; margin-left: 8px; border-radius: 11px; background: var(--superficie-2); color: var(--ink); font-size: 12px; font-weight: 600; vertical-align: middle; font-variant-numeric: tabular-nums; }
 .tarefas-etapa { margin-top: 14px; }
 .tarefas-etapa .tabela.cronograma { min-width: 0; }
+
+/* Proposta reenviada: campos alterados pelo líder desde a devolução */
+.campo.alterado, .secao.alterado { background: var(--warn-suave); outline: 2px solid var(--warn); outline-offset: 2px; border-radius: var(--raio-p); padding: 6px 8px; }
+.marca-alterado { margin-left: 8px; font-style: normal; font-size: 11px; font-weight: 600; color: var(--warn-txt); text-transform: none; letter-spacing: 0; }
+.alteracoes-proposta { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.tag.alterado { background: var(--warn-suave); color: var(--warn-txt); border: 1px solid var(--warn); }
+.destaque-alterado { color: var(--warn-txt); font-weight: 600; }
+
+/* Login */
+.tela-login { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--marca-fundo); padding: 24px; }
+.caixa-login { width: 100%; max-width: 380px; background: var(--superficie); color: var(--ink); border-radius: var(--raio); box-shadow: var(--sombra-alta); padding: 32px 28px; }
+.caixa-login form { display: flex; flex-direction: column; gap: 14px; }
+.caixa-login h1 { font-size: 20px; margin: 0; }
+.caixa-login .campo { width: 100%; }
+.logo-login { height: 52px; margin-bottom: 24px; }
+.nota-login { font-size: 13px; color: var(--grey); margin: 0; }
+.btn.largo { width: 100%; justify-content: center; }
+.ajuda { color: var(--grey-2); font-size: 12px; }
+.usuario .nome-usuario { display: flex; flex-direction: column; line-height: 1.2; font-size: 13px; }
+.usuario .nome-usuario small { color: var(--grey); font-size: 11px; }

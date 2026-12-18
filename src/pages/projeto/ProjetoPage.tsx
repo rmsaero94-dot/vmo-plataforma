@@ -22,6 +22,14 @@ import { AbaCustos } from './AbaCustos';
 import { AbaRegistros } from './AbaRegistros';
 import { AbaStatus } from './AbaStatus';
 import { useIndicadores } from '../../data/useIndicadores';
+import { camposAlterados, ROTULOS_PROPOSTA, type CampoProposta } from '../../domain/proposta';
+
+/** Proposta reenviada depois de devolvida: campos que o líder mudou desde a devolução. */
+function useAlterados(projeto: Projeto): Set<CampoProposta> | undefined {
+  const kpis = useTabela<Kpi>('kpis');
+  if (projeto.aprovacao !== 'pendente' || !projeto.fotoDevolucao || !kpis) return undefined;
+  return new Set(camposAlterados(projeto.fotoDevolucao, projeto, kpis));
+}
 
 function StatusComDados({ base, projeto }: { base: Base; projeto: Projeto }) {
   const ind = useIndicadores(base);
@@ -177,6 +185,7 @@ function BarraAprovacao({ base, projeto }: { base: Base; projeto: Projeto }) {
   const { usuario } = useSessao();
   const [decisao, setDecisao] = useState<'devolver' | 'backlog' | null>(null);
   const [comentario, setComentario] = useState('');
+  const alterados = useAlterados(projeto);
   if (projeto.aprovacao === 'aprovado') return null;
 
   const autor = nomePessoa(base.pessoas, projeto.criadoPor);
@@ -192,7 +201,25 @@ function BarraAprovacao({ base, projeto }: { base: Base; projeto: Projeto }) {
       <div className={`aviso ${projeto.aprovacao === 'devolvido' ? 'erro' : ''}`} style={{ alignItems: 'center' }}>
         <div style={{ flex: 1 }}>
           {projeto.aprovacao === 'pendente' ? (
-            <>Proposta de {autor} aguardando aprovação do gestor.</>
+            <>
+              Proposta de {autor} aguardando aprovação do gestor.
+              {alterados && (
+                <div className="alteracoes-proposta">
+                  {alterados.size ? (
+                    <>
+                      Reenviada após devolução{projeto.fotoDevolucao?.em ? ` de ${formatarData(projeto.fotoDevolucao.em)}` : ''}. Alterado pelo líder:{' '}
+                      {[...alterados].map((c) => (
+                        <span key={c} className="tag alterado">
+                          {ROTULOS_PROPOSTA[c]}
+                        </span>
+                      ))}
+                    </>
+                  ) : (
+                    <>Reenviada após devolução sem alterações na ficha nem nos KPIs.</>
+                  )}
+                </div>
+              )}
+            </>
           ) : (
             <>
               Proposta devolvida{projeto.comentarioAprovacao ? `: ${projeto.comentarioAprovacao}` : '.'}
@@ -257,6 +284,7 @@ function AbaGeral({ base, projeto, podeEditar }: { base: Base; projeto: Projeto;
   const [confirmaExcluir, setConfirmaExcluir] = useState(false);
 
   const temEtapaAprovada = base.etapasDe(projeto).some((e) => e.situacao === 'aprovada');
+  const alterados = useAlterados(projeto);
 
   const salvar = async () => {
     const e = validarProjeto(valor, base);
@@ -315,9 +343,12 @@ function AbaGeral({ base, projeto, podeEditar }: { base: Base; projeto: Projeto;
           podeStatus={pode.cancelarOuExcluir(usuario)}
           programaFixo={!!projeto.paiId}
           erros={erros}
+          alterados={editando ? undefined : alterados}
         />
-        <div className="secao">
-          <div className="rotulo" style={{ marginBottom: 10 }}>KPIs do projeto</div>
+        <div className={`secao${!editando && alterados?.has('kpis') ? ' alterado' : ''}`}>
+          <div className="rotulo" style={{ marginBottom: 10 }}>
+            KPIs do projeto{!editando && alterados?.has('kpis') && <span className="marca-alterado">Alterado</span>}
+          </div>
           <KpisDoProjeto base={base} projeto={projeto} podeEditar={podeEditar} />
         </div>
       </div>

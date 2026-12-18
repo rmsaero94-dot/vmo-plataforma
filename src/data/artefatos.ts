@@ -4,13 +4,13 @@
 
 export const MINIMOS: Record<string, string[]> = {
   'et-vet-g1': ['Project Charter (Termo de Abertura)'],
-  'et-vet-g2': ['EAP / WBS', 'Cronograma', 'Orçamento / Baseline de custos', 'Matriz RACI', 'Registro de riscos'],
+  'et-vet-g2': ['EAP / WBS', 'Matriz RACI', 'Registro de riscos'],
   'et-vet-g3': ['Change log (controle de mudanças)'],
   'et-vet-g4': ['Termo de encerramento'],
 
   'et-flx-d': ['Project Charter', 'SIPOC'],
-  'et-flx-m': ['Fluxograma', 'Baseline dos indicadores'],
-  'et-flx-a': ['Pareto', 'Ishikawa'],
+  'et-flx-m': ['Fluxograma'],
+  'et-flx-a': ['Ishikawa'],
   'et-flx-i': ['5W2H', 'Matriz de priorização', 'VSM futuro (plano de solução)'],
   'et-flx-c': ['Plano de controle e padronização', 'Termo de entrega e one-pager'],
 
@@ -20,6 +20,9 @@ export const MINIMOS: Record<string, string[]> = {
   'et-las-g3': ['POPs publicados'],
   'et-las-g4': ['Termo de encerramento da onda'],
 };
+
+/** Saíram dos mínimos em 18/12/2026: cronograma, orçamento e KPIs já vivem nas abas da plataforma. */
+export const REMOVIDOS_DOS_MINIMOS = ['Cronograma', 'Orçamento / Baseline de custos', 'Baseline dos indicadores', 'Pareto'];
 
 export const RECOMENDADOS: Record<string, string[]> = {
   'et-vet-g1': ['Business case (estudo de viabilidade)', 'Registro de partes interessadas', 'Objetivos, benefícios esperados e justificativa', 'Premissas, restrições e riscos iniciais'],

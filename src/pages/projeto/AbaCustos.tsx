@@ -29,7 +29,7 @@ export function AbaCustos({ base, projeto }: { base: Base; projeto: Projeto }) {
   const podeLancarCusto = gestor || lider;
   const editaLinha = (a: Apontamento) => gestor || lider || a.pessoaId === usuario?.id;
   const apontamentos = useMemo(() => (ind?.apontamentos ?? []).filter((a) => a.projetoId === projeto.id).sort((a, b) => b.data.localeCompare(a.data)), [ind, projeto.id]);
-  const custos = useMemo(() => (ind?.custos ?? []).filter((c) => c.projetoId === projeto.id).sort((a, b) => b.data.localeCompare(a.data)), [ind, projeto.id]);
+  const custos = useMemo(() => (ind?.custos ?? []).filter((c) => c.projetoId === projeto.id).sort(ordemDeLancamento), [ind, projeto.id]);
   const padraoHoras = horasPrevistas({ ...projeto, horasPrevistas: undefined }, base.portes.find((x) => x.id === projeto.porteId), base.pessoa(projeto.liderId));
 
   const graficos = useMemo(() => {
@@ -95,7 +95,7 @@ export function AbaCustos({ base, projeto }: { base: Base; projeto: Projeto }) {
   const opcoesPessoa = [...pessoas].sort((a, b) => Number(b.id === projeto.liderId) - Number(a.id === projeto.liderId) || Number(idsTime.has(b.id)) - Number(idsTime.has(a.id)) || a.nome.localeCompare(b.nome));
   const rotuloPessoa = (id: string) => (id === projeto.liderId ? 'líder' : idsTime.has(id) ? 'time' : 'entra no time');
   const novoCusto = () =>
-    usuario && salvar('custos', { id: novoId(), projetoId: projeto.id, data: hoje(), descricao: '', valor: 0, categoriaId: categorias[0]?.id } satisfies CustoDireto, usuario.id, 'criar');
+    usuario && salvar('custos', { id: novoId(), projetoId: projeto.id, data: hoje(), descricao: '', valor: 0, categoriaId: categorias[0]?.id, criadoEm: new Date().toISOString() } satisfies CustoDireto, usuario.id, 'criar');
   const gravarA = (a: Apontamento, m: Partial<Apontamento>) => usuario && salvar('apontamentos', { ...a, ...m }, usuario.id);
   const gravarC = (c: CustoDireto, m: Partial<CustoDireto>) => usuario && salvar('custos', { ...c, ...m }, usuario.id);
   const estado = r.farol === 'verde' ? 'ok' : r.farol === 'amarelo' ? 'warn' : r.farol === 'vermelho' ? 'bad' : undefined;
@@ -432,4 +432,9 @@ function OrcamentoMensal({ projeto, custos, podeOrcar, podeEtc }: { projeto: Pro
       </div>
     </div>
   );
+}
+
+/** Ordem de lançamento: o mais antigo em cima, o novo no fim. Custos antigos sem carimbo usam a data. */
+function ordemDeLancamento(a: CustoDireto, b: CustoDireto) {
+  return (a.criadoEm ?? a.data).localeCompare(b.criadoEm ?? b.data) || a.id.localeCompare(b.id);
 }

@@ -1,8 +1,8 @@
 import { gerarId } from '../domain/id';
 import type { Transaction } from 'dexie';
-import type { Atividade, Etapa, Lookup, Parametro, Pessoa, Projeto, Tarefa } from '../domain/types';
+import type { Atividade, Entregavel, Etapa, Lookup, Parametro, Pessoa, Projeto, Tarefa } from '../domain/types';
 import { aplicarDatasReais } from '../domain/tarefas';
-import { MINIMOS, RECOMENDADOS } from './artefatos';
+import { MINIMOS, RECOMENDADOS, REMOVIDOS_DOS_MINIMOS } from './artefatos';
 import { atividadesIniciais, CATEGORIAS_CUSTO, FATORES, HORAS_CARTEIRA, PARAMETROS_V3 } from './capacidade-inicial';
 import { classificar, entregaveisMinimos, kpisDoTexto, lookupsNovos } from './geradores';
 import { SETORES, UNIDADE_LIQUIDOS } from '../domain/classificacao';
@@ -96,4 +96,26 @@ export async function migrarParaV8(tx: Transaction) {
       Object.assign(t, aplicarDatasReais(t));
       if (!t.fimReal && t.situacao !== 'cancelada') delete t.concluidaEm;
     });
+}
+
+/**
+ * v10 (18/12/2026): Cronograma, Orçamento, Baseline dos indicadores e Pareto saem dos documentos mínimos.
+ * Entregável sem revisão nem documento elaborado é apagado; com conteúdo, fica como opcional.
+ */
+export async function migrarParaV10(tx: Transaction) {
+  const fora = new Set(REMOVIDOS_DOS_MINIMOS);
+  await tx
+    .table<Etapa, string>('etapas')
+    .toCollection()
+    .modify((e) => {
+      e.artefatos = (e.artefatos ?? []).filter((a) => !fora.has(a));
+    });
+  const entregaveis = tx.table<Entregavel, string>('entregaveis');
+  for (const en of await entregaveis.toArray()) {
+    if (!en.obrigatorio || !fora.has(en.nome)) continue;
+    const temRevisao = (await tx.table('revisoes').where('entregavelId').equals(en.id).count()) > 0;
+    const temDocumento = (await tx.table('formularios').where('entregavelId').equals(en.id).count()) > 0;
+    if (temRevisao || temDocumento) await entregaveis.put({ ...en, obrigatorio: false });
+    else await entregaveis.delete(en.id);
+  }
 }

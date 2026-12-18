@@ -1,3 +1,4 @@
+import { credenciais } from '../domain/senha';
 import { MINIMOS, RECOMENDADOS } from './artefatos';
 // Carga inicial: cadastros padrão (manuais Rev.02) + carteira 2027 da planilha de capacidade.
 // Valores de HH ficam no padrão do parâmetro; não há salário real na base de testes.
@@ -211,6 +212,9 @@ async function carregar() {
   );
 
   await db.transaction('rw', db.tables, async () => {
+    // Recarregar a base não apaga os acessos: usuário, senha e perfil escolhido pelo gestor ficam.
+    const acessos = new Map((await db.pessoas.toArray()).map((p) => [p.id, credenciais(p)]));
+    for (const p of pessoas) Object.assign(p, acessos.get(p.id));
     await Promise.all(db.tables.map((t) => t.clear()));
     await db.programas.bulkAdd(PROGRAMAS);
     await db.etapas.bulkAdd(ETAPAS);

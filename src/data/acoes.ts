@@ -1,3 +1,4 @@
+import { fotografarProposta } from '../domain/proposta';
 // Operações de negócio que mexem em mais de uma tabela.
 import { aplicarDatasReais } from '../domain/tarefas';
 import { db } from './db';
@@ -109,10 +110,10 @@ export async function decidirEntrada(p: Projeto, gestor: Pessoa, decisao: 'aprov
   const backlog = status.find((s) => s.categoria === 'backlog');
   const mudanca: Partial<Projeto> =
     decisao === 'aprovar'
-      ? { aprovacao: 'aprovado', comentarioAprovacao: comentario }
+      ? { aprovacao: 'aprovado', comentarioAprovacao: comentario, fotoDevolucao: undefined }
       : decisao === 'devolver'
-        ? { aprovacao: 'devolvido', comentarioAprovacao: comentario }
-        : { aprovacao: 'aprovado', statusId: backlog?.id ?? p.statusId, comentarioAprovacao: comentario };
+        ? { aprovacao: 'devolvido', comentarioAprovacao: comentario, fotoDevolucao: fotografarProposta(p, await db.kpis.where('projetoId').equals(p.id).toArray(), agora()) }
+        : { aprovacao: 'aprovado', statusId: backlog?.id ?? p.statusId, comentarioAprovacao: comentario, fotoDevolucao: undefined };
   await db.transaction('rw', [db.projetos, db.auditoria], async () => {
     await db.projetos.put({ ...p, ...mudanca, atualizadoEm: agora() });
     await auditar(gestor.id, p.id, decisao === 'devolver' ? 'devolver' : 'aprovar', comentario || (decisao === 'backlog' ? 'Enviado ao backlog' : undefined));

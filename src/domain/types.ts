@@ -97,6 +97,13 @@ export interface Pessoa {
   /** Ocupação máxima aceitável (1 = 100%). Padrão: parâmetro de sobrecarga. */
   limiteCarga?: number;
   ativo: boolean;
+  /** Acesso (fase local): usuário de login, hash e sal da senha. Fase servidor: conta Microsoft. */
+  login?: string;
+  senhaHash?: string;
+  senhaSal?: string;
+  /** Senha provisória definida pelo gestor: troca obrigatória no próximo acesso. */
+  trocarSenha?: boolean;
+  ultimoAcesso?: string;
 }
 
 export interface MembroEquipe {
@@ -153,6 +160,8 @@ export interface Projeto {
   /** Quando a baseline do cronograma foi congelada (e quantas vezes). */
   baselineEm?: string;
   baselineVersao?: number;
+  /** Foto da proposta no momento da devolução (para destacar o que o líder mudou no reenvio). */
+  fotoDevolucao?: import('./proposta.ts').FotoProposta;
   criadoPor: ID;
   criadoEm: string;
   atualizadoEm: string;
@@ -293,6 +302,8 @@ export interface CustoDireto {
   natureza?: 'capex' | 'opex';
   /** Comprometido = pedido ou contrato emitido, ainda não pago. Vazio = realizado. */
   situacao?: 'comprometido' | 'realizado';
+  /** Momento do lançamento; define a ordem da lista (novo vai para o fim). */
+  criadoEm?: string;
 }
 
 /** Orçamento de custos diretos de um mês. */

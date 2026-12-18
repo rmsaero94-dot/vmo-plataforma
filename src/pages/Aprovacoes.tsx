@@ -4,12 +4,21 @@ import { useSessao } from '../session/sessao';
 import { pode } from '../domain/permissoes';
 import { formatarData, nomePessoa } from '../domain/rules';
 import { Carregando, TagPrograma } from '../ui/componentes';
+import { useTabela } from '../data/store';
+import { camposAlterados } from '../domain/proposta';
+import type { Kpi, Projeto } from '../domain/types';
 
 export function Aprovacoes() {
   const base = useBase();
   const { usuario } = useSessao();
   const navigate = useNavigate();
-  if (!base) return <Carregando />;
+  const kpis = useTabela<Kpi>('kpis');
+  if (!base || !kpis) return <Carregando />;
+  const situacao = (p: Projeto) => {
+    if (!p.fotoDevolucao) return 'Nova';
+    const n = camposAlterados(p.fotoDevolucao, p, kpis).length;
+    return n ? `Reenviada · ${n} ${n === 1 ? 'campo alterado' : 'campos alterados'}` : 'Reenviada sem alterações';
+  };
   if (!pode.aprovar(usuario)) return <div className="vazio">Acesso restrito ao gestor.</div>;
 
   const propostas = base.projetos.filter((p) => p.aprovacao === 'pendente');
@@ -39,6 +48,7 @@ export function Aprovacoes() {
                 <th>Projeto</th>
                 <th>Proposto por</th>
                 <th>Em</th>
+                <th>Situação</th>
               </tr>
             </thead>
             <tbody>
@@ -51,11 +61,12 @@ export function Aprovacoes() {
                   <td className="quebra">{p.nome}</td>
                   <td>{nomePessoa(base.pessoas, p.criadoPor)}</td>
                   <td className="num">{formatarData(p.criadoEm.slice(0, 10))}</td>
+                  <td className={p.fotoDevolucao ? 'destaque-alterado' : ''}>{situacao(p)}</td>
                 </tr>
               ))}
               {!propostas.length && (
                 <tr>
-                  <td colSpan={5} className="vazio">
+                  <td colSpan={6} className="vazio">
                     Nenhuma proposta aguardando.
                   </td>
                 </tr>

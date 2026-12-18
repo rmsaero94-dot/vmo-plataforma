@@ -3,7 +3,7 @@ import { PARAM_DEMO } from '../data/demonstracao';
 import type { Parametro } from '../domain/types';
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router';
-import { ListChecks, ArrowLeftRight, BarChart3, PanelLeftClose, PanelLeftOpen, CheckSquare, Gauge, Database, FileText, FolderKanban, Home, Menu, Monitor, Moon, SlidersHorizontal, Sun, X } from 'lucide-react';
+import { ListChecks, ArrowLeftRight, BarChart3, PanelLeftClose, PanelLeftOpen, CheckSquare, Gauge, Database, FileText, FolderKanban, Home, KeyRound, LogOut, Menu, UserCog, Monitor, Moon, SlidersHorizontal, Sun, X } from 'lucide-react';
 import vmo from '../assets/brand/vmo.png';
 import { useSessao } from '../session/sessao';
 import { useTema, type PreferenciaTema } from '../session/tema';
@@ -13,6 +13,7 @@ import { usePendencias } from '../data/usePendencias';
 import { Sino } from './Sino';
 import { pode } from '../domain/permissoes';
 import { iniciais, Toaster } from './componentes';
+import { MinhaSenha } from '../session/MinhaSenha';
 
 const PERFIL: Record<string, string> = { gestor: 'Gestor', lider: 'Líder', sponsor: 'Sponsor' };
 const ic = { size: 17, strokeWidth: 1.6 };
@@ -24,7 +25,8 @@ const TEMAS: [PreferenciaTema, typeof Sun, string][] = [
 
 export function Layout() {
   const demo = (useTabela<Parametro>('parametros') ?? []).some((p) => p.chave === PARAM_DEMO && Number(p.valor) === 1);
-  const { usuario, pessoas, trocarUsuario } = useSessao();
+  const { usuario, sair } = useSessao();
+  const [trocandoSenha, setTrocandoSenha] = useState(false);
   const { preferencia, mudar } = useTema();
   const base = useBase();
   const ind = useIndicadores(base);
@@ -94,6 +96,9 @@ export function Layout() {
               <NavLink to="/capacidade" title="Capacidade e custos">
                 <Gauge {...ic} /> <span className="txt-nav">Capacidade e custos</span>
               </NavLink>
+              <NavLink to="/usuarios" title="Usuários e perfis">
+                <UserCog {...ic} /> <span className="txt-nav">Usuários e perfis</span>
+              </NavLink>
               <NavLink to="/cadastros" title="Cadastros">
                 <SlidersHorizontal {...ic} /> <span className="txt-nav">Cadastros</span>
               </NavLink>
@@ -131,16 +136,16 @@ export function Layout() {
             <Sino itens={pend} />
             <div className="usuario">
               <span className="avatar">{iniciais(usuario?.nome)}</span>
-              <select aria-label="Usuário" value={usuario?.id ?? ''} onChange={(e) => trocarUsuario(e.target.value)}>
-                {pessoas
-                  .filter((p) => p.ativo)
-                  .sort((a, b) => a.perfil.localeCompare(b.perfil) || a.nome.localeCompare(b.nome))
-                  .map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.nome} · {PERFIL[p.perfil]}
-                    </option>
-                  ))}
-              </select>
+              <span className="nome-usuario">
+                {usuario?.nome}
+                <small>{PERFIL[usuario?.perfil ?? '']}</small>
+              </span>
+              <button className="btn so-icone" title="Trocar senha" aria-label="Trocar senha" onClick={() => setTrocandoSenha(true)}>
+                <KeyRound size={16} strokeWidth={1.7} />
+              </button>
+              <button className="btn so-icone" title="Sair" aria-label="Sair" onClick={sair}>
+                <LogOut size={16} strokeWidth={1.7} />
+              </button>
             </div>
           </div>
         </header>
@@ -150,6 +155,7 @@ export function Layout() {
           </div>
         </main>
       </div>
+      {trocandoSenha && <MinhaSenha onFechar={() => setTrocandoSenha(false)} />}
       <Toaster />
     </div>
   );

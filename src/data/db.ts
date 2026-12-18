@@ -24,7 +24,7 @@ import type {
   StatusSemanal,
   Tarefa,
 } from '../domain/types';
-import { migrarParaV2, migrarParaV3, migrarParaV5, migrarParaV7, migrarParaV8 } from './migracoes';
+import { migrarParaV10, migrarParaV2, migrarParaV3, migrarParaV5, migrarParaV7, migrarParaV8 } from './migracoes';
 import { middlewareCarimbo } from './carimbo';
 
 /** Foto dos registros de um projeto na última troca de pacote (para saber o que foi excluído depois). */
@@ -105,6 +105,8 @@ export class VmoDB extends Dexie {
     this.version(8).stores({}).upgrade((tx) => migrarParaV8(tx));
     // v9 (incremento 10): documentos elaborados na plataforma e o histórico de versões.
     this.version(9).stores({ formularios: 'id, projetoId, entregavelId', formulariosHist: 'id, formularioId, projetoId' });
+    // v10 (18/12): documentos mínimos revisados; senha local por pessoa (campos novos, sem índice).
+    this.version(10).stores({}).upgrade((tx) => migrarParaV10(tx));
     this.use(middlewareCarimbo);
   }
 }

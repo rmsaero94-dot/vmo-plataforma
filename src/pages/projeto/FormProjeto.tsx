@@ -12,6 +12,8 @@ interface Props {
   /** Subprojeto herda o programa do pai. */
   programaFixo?: boolean;
   erros?: Partial<Record<keyof DadosProjeto, string>>;
+  /** Campos alterados pelo líder desde a devolução (destacados na aprovação). */
+  alterados?: Set<string>;
 }
 
 export function validarProjeto(v: DadosProjeto, base: Base) {
@@ -24,7 +26,9 @@ export function validarProjeto(v: DadosProjeto, base: Base) {
   return erros;
 }
 
-export function FormProjeto({ base, valor: v, onChange, somenteLeitura, podeStatus, programaFixo, erros = {} }: Props) {
+export function FormProjeto({ base, valor: v, onChange, somenteLeitura, podeStatus, programaFixo, erros = {}, alterados }: Props) {
+  const cls = (w: string, k: string) => `campo ${w}${alterados?.has(k) ? ' alterado' : ''}`;
+  const marca = (k: string) => alterados?.has(k) && <em className="marca-alterado">Alterado</em>;
   const set = <K extends keyof DadosProjeto>(k: K, val: DadosProjeto[K]) => onChange({ ...v, [k]: val });
   const programa = base.programa(v.programaId);
   const portes = base.portes.filter((p) => p.programaId === v.programaId).sort((a, b) => a.horasLider - b.horasLider);
@@ -41,8 +45,8 @@ export function FormProjeto({ base, valor: v, onChange, somenteLeitura, podeStat
 
   return (
     <div className="form">
-      <label className="campo w3">
-        <span>Programa</span>
+      <label className={cls('w3', 'programaId')}>
+        <span>Programa{marca('programaId')}</span>
         <select value={v.programaId ?? ''} disabled={dis || programaFixo} onChange={(e) => onChange({ ...v, programaId: e.target.value || undefined, porteId: undefined })}>
           <option value="">Sem programa (backlog)</option>
           {base.programas.filter((p) => p.ativo || p.id === v.programaId).map((p) => (
@@ -53,13 +57,13 @@ export function FormProjeto({ base, valor: v, onChange, somenteLeitura, podeStat
         </select>
         {erros.programaId && <small className="erro">{erros.programaId}</small>}
       </label>
-      <label className="campo w6">
-        <span>Nome</span>
+      <label className={cls('w6', 'nome')}>
+        <span>Nome{marca('nome')}</span>
         <input value={v.nome} disabled={dis} onChange={(e) => set('nome', e.target.value)} autoFocus={!dis} />
         {erros.nome && <small className="erro">{erros.nome}</small>}
       </label>
-      <label className="campo w3">
-        <span>Porte {portes.length > 0 && '(horas do líder)'}</span>
+      <label className={cls('w3', 'porteId')}>
+        <span>Porte {portes.length > 0 && '(horas do líder)'}{marca('porteId')}</span>
         <select value={v.porteId ?? ''} disabled={dis || !portes.length} onChange={(e) => set('porteId', e.target.value || undefined)}>
           <option value="">—</option>
           {portes.map((p) => (
@@ -70,12 +74,12 @@ export function FormProjeto({ base, valor: v, onChange, somenteLeitura, podeStat
         </select>
       </label>
 
-      <label className="campo w12">
-        <span>Objetivo</span>
+      <label className={cls('w12', 'objetivo')}>
+        <span>Objetivo{marca('objetivo')}</span>
         <textarea value={v.objetivo} disabled={dis} onChange={(e) => set('objetivo', e.target.value)} />
       </label>
-      <label className="campo w3">
-        <span>Líder</span>
+      <label className={cls('w3', 'liderId')}>
+        <span>Líder{marca('liderId')}</span>
         <select value={v.liderId ?? ''} disabled={dis} onChange={(e) => set('liderId', e.target.value || undefined)}>
           <option value="">—</option>
           {lideres.map((p) => (
@@ -85,8 +89,8 @@ export function FormProjeto({ base, valor: v, onChange, somenteLeitura, podeStat
           ))}
         </select>
       </label>
-      <label className="campo w3">
-        <span>Sponsor</span>
+      <label className={cls('w3', 'sponsorId')}>
+        <span>Sponsor{marca('sponsorId')}</span>
         <select value={v.sponsorId ?? ''} disabled={dis} onChange={(e) => set('sponsorId', e.target.value || undefined)}>
           <option value="">—</option>
           {sponsors.map((p) => (
@@ -96,18 +100,18 @@ export function FormProjeto({ base, valor: v, onChange, somenteLeitura, podeStat
           ))}
         </select>
       </label>
-      <label className="campo w3">
-        <span>Início planejado</span>
+      <label className={cls('w3', 'inicioPlanejado')}>
+        <span>Início planejado{marca('inicioPlanejado')}</span>
         <input type="date" value={v.inicioPlanejado ?? ''} disabled={dis} onChange={(e) => set('inicioPlanejado', e.target.value || undefined)} />
       </label>
-      <label className="campo w3">
-        <span>Fim planejado</span>
+      <label className={cls('w3', 'fimPlanejado')}>
+        <span>Fim planejado{marca('fimPlanejado')}</span>
         <input type="date" value={v.fimPlanejado ?? ''} disabled={dis} onChange={(e) => set('fimPlanejado', e.target.value || undefined)} />
         {erros.fimPlanejado && <small className="erro">{erros.fimPlanejado}</small>}
       </label>
 
-      <label className="campo w3">
-        <span>Status</span>
+      <label className={cls('w3', 'statusId')}>
+        <span>Status{marca('statusId')}</span>
         <select value={v.statusId} disabled={dis || !podeStatus} onChange={(e) => set('statusId', e.target.value)}>
           {ativos('status').map((s) => (
             <option key={s.id} value={s.id}>
@@ -117,8 +121,8 @@ export function FormProjeto({ base, valor: v, onChange, somenteLeitura, podeStat
         </select>
       </label>
       {programa?.logo === 'vetor' && (
-        <label className="campo w3">
-          <span>Trilha</span>
+        <label className={cls('w3', 'trilha')}>
+          <span>Trilha{marca('trilha')}</span>
           <select value={v.trilha ?? 'cascata'} disabled={dis} onChange={(e) => set('trilha', e.target.value as DadosProjeto['trilha'])}>
             <option value="cascata">Cascata</option>
             <option value="agil">Ágil</option>
@@ -126,16 +130,16 @@ export function FormProjeto({ base, valor: v, onChange, somenteLeitura, podeStat
         </label>
       )}
       {programa?.logo === 'fluxo' && (
-        <label className="campo w3">
-          <span>Papel da Excelência</span>
+        <label className={cls('w3', 'papelExcelencia')}>
+          <span>Papel da Excelência{marca('papelExcelencia')}</span>
           <select value={v.papelExcelencia ?? 'executora'} disabled={dis} onChange={(e) => set('papelExcelencia', e.target.value as DadosProjeto['papelExcelencia'])}>
             <option value="executora">Executora</option>
             <option value="mentora">Mentora</option>
           </select>
         </label>
       )}
-      <label className="campo w3">
-        <span>Frente</span>
+      <label className={cls('w3', 'frenteId')}>
+        <span>Frente{marca('frenteId')}</span>
         <select value={v.frenteId ?? ''} disabled={dis} onChange={(e) => set('frenteId', e.target.value || undefined)}>
           <option value="">—</option>
           {ativos('frente').map((l) => (
@@ -145,8 +149,8 @@ export function FormProjeto({ base, valor: v, onChange, somenteLeitura, podeStat
           ))}
         </select>
       </label>
-      <label className="campo w3">
-        <span>Origem</span>
+      <label className={cls('w3', 'origemId')}>
+        <span>Origem{marca('origemId')}</span>
         <select value={v.origemId ?? ''} disabled={dis} onChange={(e) => set('origemId', e.target.value || undefined)}>
           <option value="">—</option>
           {ativos('origem').map((l) => (
@@ -156,8 +160,8 @@ export function FormProjeto({ base, valor: v, onChange, somenteLeitura, podeStat
           ))}
         </select>
       </label>
-      <label className="campo w3">
-        <span>Unidade</span>
+      <label className={cls('w3', 'unidadeId')}>
+        <span>Unidade{marca('unidadeId')}</span>
         <select value={v.unidadeId ?? ''} disabled={dis} onChange={(e) => set('unidadeId', e.target.value || undefined)}>
           <option value="">—</option>
           {ativos('unidade').map((l) => (
@@ -167,8 +171,8 @@ export function FormProjeto({ base, valor: v, onChange, somenteLeitura, podeStat
           ))}
         </select>
       </label>
-      <label className="campo w3">
-        <span>Setor</span>
+      <label className={cls('w3', 'setorId')}>
+        <span>Setor{marca('setorId')}</span>
         <select value={v.setorId ?? ''} disabled={dis} onChange={(e) => set('setorId', e.target.value || undefined)}>
           <option value="">—</option>
           {ativos('setor').map((l) => (
@@ -179,8 +183,8 @@ export function FormProjeto({ base, valor: v, onChange, somenteLeitura, podeStat
         </select>
       </label>
 
-      <div className="campo w12">
-        <span>Objetivos estratégicos</span>
+      <div className={cls('w12', 'objetivoIds')}>
+        <span>Objetivos estratégicos{marca('objetivoIds')}</span>
         <div className="chips">
           {ativos('objetivo').map((o) => (
             <label key={o.id} className={v.objetivoIds.includes(o.id) ? 'on' : ''} title={o.nome}>
@@ -190,12 +194,12 @@ export function FormProjeto({ base, valor: v, onChange, somenteLeitura, podeStat
           ))}
         </div>
       </div>
-      <div className="campo w12">
-        <span>Equipe</span>
+      <div className={cls('w12', 'equipe')}>
+        <span>Equipe{marca('equipe')}</span>
         <EditorEquipe base={base} equipe={v.equipe} somenteLeitura={dis} onChange={(equipe) => set('equipe', equipe)} />
       </div>
-      <label className="campo w12">
-        <span>Observações</span>
+      <label className={cls('w12', 'observacoes')}>
+        <span>Observações{marca('observacoes')}</span>
         <textarea value={v.observacoes ?? ''} disabled={dis} onChange={(e) => set('observacoes', e.target.value)} style={{ minHeight: 60 }} />
       </label>
     </div>
